@@ -7,7 +7,7 @@ Orchestration software for a mobile manipulator.
 ## Project
 
 Stack: Python, C++ / ROS 2
-For C++ use ccache / sccache + Ninja
+For C++ use ccache + Ninja
 For python use uv + ruff
 
 
@@ -15,8 +15,6 @@ For python use uv + ruff
 
 - `docs/architecture.md` - system structure, layer rules, interfaces, data flows, open decisions
 - `docs/hardware-spec.md` - hardware models and quantities
-- `docs/roadmap.md` - phase order, exit criteria, and progress (checkboxes)
-- `tests/unit/` - unit tests
 - `workspace/src/` - ROS 2 package sources
 
 ## Rules
