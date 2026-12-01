@@ -6,15 +6,18 @@ Orchestration software for a mobile manipulator.
 
 ## Project
 
-Stack: Python, C++ / ROS2
+Stack: Python, C++ / ROS 2
+For C++ use ccache / sccache + Ninja
+For python use uv + ruff
+
 
 ## Structure
 
-- `docs/architecture.md` - current design, infrastructure, sequences
-- `docs/roadmap.md` - milestone order
-- `docs/status.md` - progress against the roadmap
+- `docs/architecture.md` - system structure, layer rules, interfaces, data flows, open decisions
+- `docs/hardware-spec.md` - hardware models and quantities
+- `docs/roadmap.md` - phase order, exit criteria, and progress (checkboxes)
 - `tests/unit/` - unit tests
-- `workspace/src` - ros2 packages sources 
+- `workspace/src/` - ROS 2 package sources
 
 ## Rules
 
@@ -23,6 +26,10 @@ Stack: Python, C++ / ROS2
 - Run tests and the linter before finishing; never leave the build broken.
 - Don't add dependencies unless necessary; if you do, explain why.
 - Write new docs, and comments that feed into docs, in English.
+- Plan before coding
+- Clear or compact context before new task work
+- Don't discuss unconnected tasks in one context
+- No crash
 
 ### Tests
 
