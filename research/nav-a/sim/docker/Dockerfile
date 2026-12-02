@@ -7,12 +7,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         ros-humble-xacro \
         ros-humble-robot-state-publisher \
         ros-humble-joint-state-publisher \
-        ros-humble-teleop-twist-keyboard \
-        ros-humble-cartographer-ros \
-        ros-humble-nav2-map-server \
-        ros-humble-tf2-tools \
         python3-colcon-common-extensions \
-        git \
     && rm -rf /var/lib/apt/lists/*
 
 RUN rosdep update --rosdistro humble

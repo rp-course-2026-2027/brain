@@ -21,7 +21,6 @@ services:
     container_name: nav-a-sim-headless
     volumes:
       - ..:/nav-a-sim:z
-      - ${BAGS_DIR:-../bags}:/bags:z
 
   gui:
     <<: *common
@@ -33,5 +32,4 @@ services:
       - label=disable
     volumes:
       - ..:/nav-a-sim:z
-      - ${BAGS_DIR:-../bags}:/bags:z
       - /tmp/.X11-unix:/tmp/.X11-unix:rw

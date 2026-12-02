@@ -1,0 +1,10 @@
+# created by scripts/setup_sim.sh from Repo B + patches/
+sim/youbot_description/
+sim/youbot_gazebo/
+sim/REPO_B_COMMIT
+# colcon output
+build/
+install/
+log/
+# python
+__pycache__/

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Fill sim/ with Repo B + docs/patches/. usage: setup_sim.sh [local_repo_b_clone]
+# Fill sim/ with Repo B + patches/. usage: setup_sim.sh [local_repo_b_clone]
 set -euo pipefail
 REPO_B_COMMIT=53d1ca9c6b9d8e32d7659689757913df59329656
 URL="https://codeload.github.com/gokulkchenchani/youbot_nav2_ros2/tar.gz/$REPO_B_COMMIT"
@@ -35,7 +35,7 @@ fi
 
 mkdir -p "$SIM"
 cp -R "$SRC/youbot_description" "$SRC/youbot_gazebo" "$SIM/"
-for p in "$ROOT"/docs/patches/*.diff; do
+for p in "$ROOT"/patches/*.diff; do
   echo "applying $(basename "$p")"
   patch -s -p1 -d "$SIM" < "$p"
 done
