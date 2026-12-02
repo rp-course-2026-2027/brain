@@ -14,6 +14,13 @@ trap '"$HERE/stop_sim.sh"' EXIT
 "$HERE/stop_sim.sh"
 
 step() { echo; echo "############ $*"; }
+hz() {  # topic seconds out_file; retries because the CLI can miss a topic it has not discovered yet
+  for _ in 1 2 3; do
+    timeout "$2" ros2 topic hz "$1" 2>&1 | tail -2 > "$3"
+    grep -q "average rate" "$3" && break
+  done
+  cat "$3"
+}
 
 step "start: sim.launch.py world:=$WORLD x:=$X y:=$Y (gui:=false -> gzserver only)"
 ros2 launch youbot_gazebo sim.launch.py world:="$WORLD" x:="$X" y:="$Y" > launch.log 2>&1 &
@@ -34,12 +41,12 @@ ros2 topic list -t | tee topics.txt
 for SCAN in /scan_front /scan_rear; do
   n=${SCAN#/}
   step "4. lidar $SCAN"
-  timeout 12 ros2 topic hz "$SCAN" 2>&1 | tail -2 | tee "${n}_hz.txt"
+  hz "$SCAN" 12 "${n}_hz.txt"
   timeout 15 python3 "$HERE/scan_info.py" "$SCAN" | tee "${n}_info.txt"
 done
 
 step "5. odometry"
-timeout 10 ros2 topic hz /odom 2>&1 | tail -2 | tee odom_hz.txt
+hz /odom 10 odom_hz.txt
 timeout 8 ros2 topic echo /odom --once 2>&1 | head -14 | tee odom_once.txt
 
 step "6. TF tree"
@@ -55,7 +62,7 @@ for t in /tf /tf_static; do echo "$t:"; ros2 topic info $t -v 2>&1 | grep -A0 "N
 
 step "10. real-time factor"
 timeout 8 gz stats -p 2>&1 | tail -4 | tee gz_stats.txt
-timeout 10 ros2 topic hz /clock 2>&1 | tail -2 | tee clock_hz.txt
+hz /clock 10 clock_hz.txt
 
 step "7-9. driving (3 s of sim time each)"
 python3 "$HERE/drive_test.py" 0.2 0 0   3 forward  2>&1 | tee drive_forward.txt
