@@ -1,0 +1,12 @@
+diff -ruN a/youbot_description/urdf/youbot_base.urdf b/youbot_description/urdf/youbot_base.urdf
+--- a/youbot_description/urdf/youbot_base.urdf	2026-12-02 21:54:15.616060139 +0300
++++ b/youbot_description/urdf/youbot_base.urdf	2026-12-02 21:54:15.682962567 +0300
+@@ -454,7 +454,7 @@
+         </ray>
+         <plugin filename="libgazebo_ros_ray_sensor.so" name="gazebo_ros_base_laser_front_controller">
+           <ros>
+-            <remapping>~/out:=front_scan</remapping>
++            <remapping>~/out:=scan_front</remapping>
+           </ros>
+           <output_type>sensor_msgs/LaserScan</output_type>
+           <frame_name>base_laser_front_link</frame_name>

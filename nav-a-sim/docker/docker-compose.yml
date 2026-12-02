@@ -1,0 +1,37 @@
+x-common: &common
+  build: .
+  image: nav-a-sim:humble
+  network_mode: host
+  ipc: host
+  stdin_open: true
+  tty: true
+  working_dir: /nav-a-sim
+  command: sleep infinity
+  init: true
+  environment:
+    - DISPLAY=${DISPLAY:-:0}
+    - QT_X11_NO_MITSHM=1
+    - GAZEBO_MODEL_DATABASE_URI=
+    - ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-0}
+    - ROS_LOCALHOST_ONLY=${ROS_LOCALHOST_ONLY:-1}
+
+services:
+  sim:
+    <<: *common
+    container_name: nav-a-sim-headless
+    volumes:
+      - ..:/nav-a-sim:z
+      - ${BAGS_DIR:-../bags}:/bags:z
+
+  gui:
+    <<: *common
+    profiles: ["gui"]
+    container_name: nav-a-sim-gui
+    devices:
+      - /dev/dri:/dev/dri
+    security_opt:
+      - label=disable
+    volumes:
+      - ..:/nav-a-sim:z
+      - ${BAGS_DIR:-../bags}:/bags:z
+      - /tmp/.X11-unix:/tmp/.X11-unix:rw
