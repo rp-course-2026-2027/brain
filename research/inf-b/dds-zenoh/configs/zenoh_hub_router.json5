@@ -1,0 +1,170 @@
+{
+  "mode": "router",
+  "listen": {
+    "endpoints": [
+      "tcp/0.0.0.0:7447"
+    ]
+  },
+  "connect": {
+    "timeout_ms": {
+      "router": -1,
+      "peer": -1,
+      "client": 0
+    },
+    "endpoints": [],
+    "exit_on_failure": {
+      "router": false,
+      "peer": false,
+      "client": true
+    },
+    "retry": {
+      "period_init_ms": 500,
+      "period_max_ms": 2000,
+      "period_increase_factor": 2
+    }
+  },
+  "scouting": {
+    "timeout": 3000,
+    "delay": 200,
+    "multicast": {
+      "enabled": false
+    },
+    "gossip": {
+      "enabled": true,
+      "multihop": true
+    }
+  },
+  "routing": {
+    "router": {
+      "peers_failover_brokering": true
+    }
+  },
+  "access_control": {
+    "enabled": true,
+    "default_permission": "deny",
+    "rules": [
+      {
+        "id": "allow_hub_lv_queries",
+        "messages": [
+          "liveliness_query",
+          "declare_liveliness_subscriber"
+        ],
+        "flows": [
+          "ingress",
+          "egress"
+        ],
+        "permission": "allow",
+        "key_exprs": [
+          "@ros2_lv/0/**"
+        ]
+      },
+      {
+        "id": "allow_hub_lv_tokens",
+        "messages": [
+          "liveliness_token",
+          "reply"
+        ],
+        "flows": [
+          "ingress",
+          "egress"
+        ],
+        "permission": "allow",
+        "key_exprs": [
+          "@ros2_lv/0/*/*/*/NN/**",
+          "@ros2_lv/0/*/*/*/MP/*/*/*/%$*%heartbeat/**",
+          "@ros2_lv/0/*/*/*/MS/*/*/*/%$*%heartbeat/**",
+          "@ros2_lv/0/*/*/*/MP/*/*/*/%$*%diagnostics/**",
+          "@ros2_lv/0/*/*/*/MS/*/*/*/%$*%diagnostics/**",
+          "@ros2_lv/0/*/*/*/MP/*/*/*/%$*%tf/**",
+          "@ros2_lv/0/*/*/*/MS/*/*/*/%$*%tf/**",
+          "@ros2_lv/0/*/*/*/MP/*/*/*/%$*%tf_static/**",
+          "@ros2_lv/0/*/*/*/MS/*/*/*/%$*%tf_static/**",
+          "@ros2_lv/0/*/*/*/SS/*/*/*/%$*%mission_cmd/**",
+          "@ros2_lv/0/*/*/*/SC/*/*/*/%$*%mission_cmd/**"
+        ]
+      },
+      {
+        "id": "allow_hub_telemetry",
+        "messages": [
+          "put",
+          "delete",
+          "declare_subscriber"
+        ],
+        "flows": [
+          "ingress",
+          "egress"
+        ],
+        "permission": "allow",
+        "key_exprs": [
+          "0/*/heartbeat/*/*",
+          "0/*/diagnostics/*/*",
+          "0/*/tf/*/*",
+          "0/*/tf_static/*/*"
+        ]
+      },
+      {
+        "id": "allow_hub_tf_static_cache",
+        "messages": [
+          "put",
+          "delete",
+          "declare_subscriber",
+          "query",
+          "reply",
+          "declare_queryable",
+          "liveliness_token",
+          "liveliness_query",
+          "declare_liveliness_subscriber"
+        ],
+        "flows": [
+          "ingress",
+          "egress"
+        ],
+        "permission": "allow",
+        "key_exprs": [
+          "0/*/tf_static/*/*",
+          "0/*/tf_static/*/*/@adv/**"
+        ]
+      },
+      {
+        "id": "allow_hub_rpc",
+        "messages": [
+          "query",
+          "reply",
+          "declare_queryable"
+        ],
+        "flows": [
+          "ingress",
+          "egress"
+        ],
+        "permission": "allow",
+        "key_exprs": [
+          "0/*/mission_cmd/*/*"
+        ]
+      }
+    ],
+    "subjects": [
+      {
+        "id": "hub_links",
+        "interfaces": [
+          "lo",
+          "eth0"
+        ]
+      }
+    ],
+    "policies": [
+      {
+        "id": "policy_hub",
+        "rules": [
+          "allow_hub_lv_queries",
+          "allow_hub_lv_tokens",
+          "allow_hub_telemetry",
+          "allow_hub_tf_static_cache",
+          "allow_hub_rpc"
+        ],
+        "subjects": [
+          "hub_links"
+        ]
+      }
+    ]
+  }
+}

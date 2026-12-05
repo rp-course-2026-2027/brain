@@ -1,0 +1,318 @@
+{
+  "mode": "router",
+  "listen": {
+    "endpoints": [
+      "tcp/127.0.0.1:7447"
+    ]
+  },
+  "connect": {
+    "timeout_ms": {
+      "router": -1,
+      "peer": -1,
+      "client": 0
+    },
+    "endpoints": [
+      "tcp/10.242.30.10:7447"
+    ],
+    "exit_on_failure": {
+      "router": false,
+      "peer": false,
+      "client": true
+    },
+    "retry": {
+      "period_init_ms": 500,
+      "period_max_ms": 2000,
+      "period_increase_factor": 2
+    }
+  },
+  "scouting": {
+    "timeout": 3000,
+    "delay": 200,
+    "multicast": {
+      "enabled": false
+    },
+    "gossip": {
+      "enabled": true,
+      "multihop": true
+    }
+  },
+  "access_control": {
+    "enabled": true,
+    "default_permission": "deny",
+    "rules": [
+      {
+        "id": "allow_all_lo",
+        "messages": [
+          "put",
+          "delete",
+          "declare_subscriber",
+          "query",
+          "reply",
+          "declare_queryable",
+          "liveliness_token",
+          "liveliness_query",
+          "declare_liveliness_subscriber"
+        ],
+        "flows": [
+          "ingress",
+          "egress"
+        ],
+        "permission": "allow",
+        "key_exprs": [
+          "**",
+          "@ros2_lv/**",
+          "**/@adv/**"
+        ]
+      },
+      {
+        "id": "allow_lv_queries_wan",
+        "messages": [
+          "liveliness_query",
+          "declare_liveliness_subscriber"
+        ],
+        "flows": [
+          "ingress",
+          "egress"
+        ],
+        "permission": "allow",
+        "key_exprs": [
+          "@ros2_lv/0/**"
+        ]
+      },
+      {
+        "id": "allow_robot_lv_egress",
+        "messages": [
+          "liveliness_token",
+          "reply"
+        ],
+        "flows": [
+          "egress"
+        ],
+        "permission": "allow",
+        "key_exprs": [
+          "@ros2_lv/0/*/*/*/NN/*/%robot_1/*",
+          "@ros2_lv/0/*/*/*/MP/*/%robot_1/*/%robot_1%heartbeat/**",
+          "@ros2_lv/0/*/*/*/MP/*/%robot_1/*/%robot_1%diagnostics/**",
+          "@ros2_lv/0/*/*/*/MP/*/%robot_1/*/%robot_1%tf/**",
+          "@ros2_lv/0/*/*/*/MP/*/%robot_1/*/%robot_1%tf_static/**",
+          "@ros2_lv/0/*/*/*/SS/*/%robot_1/*/%robot_1%mission_cmd/**"
+        ]
+      },
+      {
+        "id": "allow_authorized_lv_ingress",
+        "messages": [
+          "liveliness_token",
+          "reply"
+        ],
+        "flows": [
+          "ingress"
+        ],
+        "permission": "allow",
+        "key_exprs": [
+          "@ros2_lv/0/*/*/*/MS/*/*/*/%robot_1%heartbeat/**",
+          "@ros2_lv/0/*/*/*/MS/*/*/*/%robot_1%diagnostics/**",
+          "@ros2_lv/0/*/*/*/MS/*/*/*/%robot_1%tf/**",
+          "@ros2_lv/0/*/*/*/MS/*/*/*/%robot_1%tf_static/**",
+          "@ros2_lv/0/*/*/*/SC/*/*/*/%robot_1%mission_cmd/**"
+        ]
+      },
+      {
+        "id": "allow_telemetry_egress",
+        "messages": [
+          "put",
+          "delete"
+        ],
+        "flows": [
+          "egress"
+        ],
+        "permission": "allow",
+        "key_exprs": [
+          "0/robot_1/heartbeat/*/*",
+          "0/robot_1/diagnostics/*/*",
+          "0/robot_1/tf/*/*",
+          "0/robot_1/tf_static/*/*"
+        ]
+      },
+      {
+        "id": "allow_telemetry_sub_ingress",
+        "messages": [
+          "declare_subscriber"
+        ],
+        "flows": [
+          "ingress"
+        ],
+        "permission": "allow",
+        "key_exprs": [
+          "0/robot_1/heartbeat/*/*",
+          "0/robot_1/diagnostics/*/*",
+          "0/robot_1/tf/*/*",
+          "0/robot_1/tf_static/*/*"
+        ]
+      },
+      {
+        "id": "allow_rpc_ingress",
+        "messages": [
+          "query"
+        ],
+        "flows": [
+          "ingress"
+        ],
+        "permission": "allow",
+        "key_exprs": [
+          "0/robot_1/mission_cmd/*/*"
+        ]
+      },
+      {
+        "id": "allow_rpc_egress",
+        "messages": [
+          "declare_queryable",
+          "reply"
+        ],
+        "flows": [
+          "egress"
+        ],
+        "permission": "allow",
+        "key_exprs": [
+          "0/robot_1/mission_cmd/*/*"
+        ]
+      },
+      {
+        "id": "allow_tf_static_cache_egress",
+        "messages": [
+          "put",
+          "delete",
+          "reply",
+          "declare_queryable"
+        ],
+        "flows": [
+          "egress"
+        ],
+        "permission": "allow",
+        "key_exprs": [
+          "0/robot_1/tf_static/*/*"
+        ]
+      },
+      {
+        "id": "allow_tf_static_adv_pub_egress",
+        "messages": [
+          "put",
+          "delete",
+          "reply",
+          "declare_queryable",
+          "liveliness_token"
+        ],
+        "flows": [
+          "egress"
+        ],
+        "permission": "allow",
+        "key_exprs": [
+          "0/robot_1/tf_static/*/*/@adv/pub/**"
+        ]
+      },
+      {
+        "id": "allow_tf_static_adv_sub_egress",
+        "messages": [
+          "liveliness_query",
+          "declare_liveliness_subscriber"
+        ],
+        "flows": [
+          "egress"
+        ],
+        "permission": "allow",
+        "key_exprs": [
+          "0/robot_1/tf_static/*/*/@adv/sub/**"
+        ]
+      },
+      {
+        "id": "allow_tf_static_cache_ingress",
+        "messages": [
+          "declare_subscriber",
+          "query"
+        ],
+        "flows": [
+          "ingress"
+        ],
+        "permission": "allow",
+        "key_exprs": [
+          "0/robot_1/tf_static/*/*"
+        ]
+      },
+      {
+        "id": "allow_tf_static_adv_pub_ingress",
+        "messages": [
+          "declare_subscriber",
+          "query",
+          "liveliness_query",
+          "declare_liveliness_subscriber"
+        ],
+        "flows": [
+          "ingress"
+        ],
+        "permission": "allow",
+        "key_exprs": [
+          "0/robot_1/tf_static/*/*/@adv/pub/**"
+        ]
+      },
+      {
+        "id": "allow_tf_static_adv_sub_ingress",
+        "messages": [
+          "liveliness_token",
+          "reply"
+        ],
+        "flows": [
+          "ingress"
+        ],
+        "permission": "allow",
+        "key_exprs": [
+          "0/robot_1/tf_static/*/*/@adv/sub/**"
+        ]
+      }
+    ],
+    "subjects": [
+      {
+        "id": "local_lo",
+        "interfaces": [
+          "lo"
+        ]
+      },
+      {
+        "id": "wan_uplink",
+        "interfaces": [
+          "eth0"
+        ]
+      }
+    ],
+    "policies": [
+      {
+        "id": "policy_lo",
+        "rules": [
+          "allow_all_lo"
+        ],
+        "subjects": [
+          "local_lo"
+        ]
+      },
+      {
+        "id": "policy_wan",
+        "rules": [
+          "allow_lv_queries_wan",
+          "allow_robot_lv_egress",
+          "allow_authorized_lv_ingress",
+          "allow_telemetry_egress",
+          "allow_telemetry_sub_ingress",
+          "allow_rpc_ingress",
+          "allow_rpc_egress",
+          "allow_tf_static_cache_egress",
+          "allow_tf_static_adv_pub_egress",
+          "allow_tf_static_adv_sub_egress",
+          "allow_tf_static_cache_ingress",
+          "allow_tf_static_adv_pub_ingress",
+          "allow_tf_static_adv_sub_ingress"
+        ],
+        "subjects": [
+          "wan_uplink"
+        ]
+      }
+    ]
+  }
+}
