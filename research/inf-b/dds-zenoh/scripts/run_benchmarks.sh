@@ -4,9 +4,10 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 DC="docker compose -p infb_dds_zenoh_bench"
-RESULTS_DIR="${RESULTS_DIR:-/tmp/infb_dds_zenoh_results}"
-rm -rf "${RESULTS_DIR}"
-mkdir -p "${RESULTS_DIR}"
+RESULTS_BASE_DIR="${RESULTS_DIR:-/tmp/infb_dds_zenoh_results}"
+mkdir -p "${RESULTS_BASE_DIR}"
+RUN_RESULTS_DIR="$(mktemp -d "${RESULTS_BASE_DIR%/}/run-$(date +%Y%m%d-%H%M%S)-XXXXXX")"
+echo "Benchmark run directory: ${RUN_RESULTS_DIR}"
 
 cleanup() {
   ${DC} \
@@ -52,7 +53,7 @@ collect_robot_stats_args() {
   for pair in "${PAIRS[@]}"; do
     local rid="${pair%%=*}"
     local svc="${pair#*=}"
-    local dst="${RESULTS_DIR}/_${scenario_id}_${rid}.json"
+    local dst="${RUN_RESULTS_DIR}/_${scenario_id}_${rid}.json"
     ${DC} exec -T "${svc}" cat /tmp/agent_stats.json > "${dst}"
     ROBOT_STAT_ARGS+=(--robot-stat "${rid}=${dst}")
   done
@@ -123,7 +124,7 @@ run_profile_case() {
 
   local udp_mcast
   udp_mcast=$(finish_mcast_capture "${op_svc}")
-  ${DC} exec -T "${op_svc}" cat /tmp/probe_out.json > "${RESULTS_DIR}/_${scenario_id}_probe.json"
+  ${DC} exec -T "${op_svc}" cat /tmp/probe_out.json > "${RUN_RESULTS_DIR}/_${scenario_id}_probe.json"
   collect_robot_stats_args "${scenario_id}" "${robot_map_csv}"
 
   local extra_args=(--udp-mcast "${udp_mcast}")
@@ -142,9 +143,9 @@ run_profile_case() {
   fi
 
   python3 ./scripts/record_scenario.py \
-    --probe-file "${RESULTS_DIR}/_${scenario_id}_probe.json" \
+    --probe-file "${RUN_RESULTS_DIR}/_${scenario_id}_probe.json" \
     "${ROBOT_STAT_ARGS[@]}" \
-    --out-file "${RESULTS_DIR}/${scenario_id}.json" \
+    --out-file "${RUN_RESULTS_DIR}/${scenario_id}.json" \
     "${extra_args[@]}"
 }
 
@@ -162,12 +163,12 @@ run_zenoh_resilience_cases() {
   local netem_mcast
   netem_mcast=$(finish_mcast_capture zenoh_op)
   ${DC} exec -T zenohd_hub tc qdisc del dev eth0 root
-  ${DC} exec -T zenoh_op cat /tmp/probe_netem.json > "${RESULTS_DIR}/_zenoh-netem_probe.json"
+  ${DC} exec -T zenoh_op cat /tmp/probe_netem.json > "${RUN_RESULTS_DIR}/_zenoh-netem_probe.json"
   collect_robot_stats_args "zenoh-netem" "${robot_map_csv}"
   python3 ./scripts/record_scenario.py \
-    --probe-file "${RESULTS_DIR}/_zenoh-netem_probe.json" \
+    --probe-file "${RUN_RESULTS_DIR}/_zenoh-netem_probe.json" \
     "${ROBOT_STAT_ARGS[@]}" \
-    --out-file "${RESULTS_DIR}/zenoh-netem.json" \
+    --out-file "${RUN_RESULTS_DIR}/zenoh-netem.json" \
     --udp-mcast "${netem_mcast}"
 
   echo ""
@@ -186,12 +187,12 @@ run_zenoh_resilience_cases() {
     "source /opt/ros/lyrical/setup.bash && python3 /testbed/scripts/operator_probe.py --robots robot_1,robot_2 --warmup 2.0 --duration 4.0 --rpc-count 5 --out /tmp/probe_restart.json --ros-args -r __ns:=/operator_pc" >/dev/null
   local restart_mcast
   restart_mcast=$(finish_mcast_capture zenoh_op)
-  ${DC} exec -T zenoh_op cat /tmp/probe_restart.json > "${RESULTS_DIR}/_zenoh-hub-restart_probe.json"
+  ${DC} exec -T zenoh_op cat /tmp/probe_restart.json > "${RUN_RESULTS_DIR}/_zenoh-hub-restart_probe.json"
   collect_robot_stats_args "zenoh-hub-restart" "${robot_map_csv}"
   python3 ./scripts/record_scenario.py \
-    --probe-file "${RESULTS_DIR}/_zenoh-hub-restart_probe.json" \
+    --probe-file "${RUN_RESULTS_DIR}/_zenoh-hub-restart_probe.json" \
     "${ROBOT_STAT_ARGS[@]}" \
-    --out-file "${RESULTS_DIR}/zenoh-hub-restart.json" \
+    --out-file "${RUN_RESULTS_DIR}/zenoh-hub-restart.json" \
     --udp-mcast "${restart_mcast}" \
     --hub-restart-cam-delta "${delta}"
 }
@@ -227,4 +228,4 @@ run_profile_case "zenoh-scale-tf" "zenoh-scale-tf" "zenoh_op" \
   "robot_1=zenoh_r1,robot_2=zenoh_r2,robot_3=zenoh_r3" "robot_1,robot_2,robot_3" \
   "5d. Zenoh 3-Robot Multi-TF Scaling across NAT (Issue #45)"
 
-python3 ./scripts/verify_benchmarks.py --results-dir "${RESULTS_DIR}"
+python3 ./scripts/verify_benchmarks.py --results-dir "${RUN_RESULTS_DIR}"

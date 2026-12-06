@@ -143,6 +143,16 @@ class NetworkMetricsContractTests(unittest.TestCase):
             siblings = list(target.parent.iterdir())
             self.assertEqual(siblings, [target])
 
+    def test_run_benchmarks_creates_per_run_subdir_without_deleting_base_dir(
+        self,
+    ) -> None:
+        script_text = (TESTBED_DIR / "scripts" / "run_benchmarks.sh").read_text(
+            encoding="utf-8"
+        )
+        self.assertNotIn("rm -rf", script_text)
+        self.assertIn("mktemp -d", script_text)
+        self.assertIn("RUN_RESULTS_DIR=", script_text)
+
 
 if __name__ == "__main__":
     unittest.main()

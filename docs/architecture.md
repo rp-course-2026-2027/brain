@@ -103,7 +103,7 @@ flowchart TB
     HEALTH -->|faults| PM
     EXT["External static / streaming / GPU"] --> WORLD
     EXT --> VIS
-    HEALTH & WORLD -.->|"Zenoh TCP/TLS (ACL)"| FLEET["Operator PC / Fleet tools"]
+    HEALTH & WORLD -.->|"Zenoh TCP (LAN) / mTLS (WAN, ACL)"| FLEET["Operator PC / Fleet tools"]
 ```
 
 ## 6. Conventions for agents
@@ -111,7 +111,7 @@ flowchart TB
 - **Naming**: ROS node and package names use `snake_case`; BT classes end in `BT`; skills are named `<Domain><Verb>` (e.g. `PerceptionDetect`, `ArmSendGoal`). Use the same spelling in code, configs, and docs.
 - **Robot namespace**: each robot instance is launched with a unique `robot_id`; all its nodes, topics, services, and actions live under `/<robot_id>/`. Code uses relative names only, so the same code and configs run on every robot.
 - **TF**: every robot node remaps `/tf` and `/tf_static` into its namespace (`/<robot_id>/tf`, `/<robot_id>/tf_static`), including third-party nodes. Frame names carry no robot prefix (`map`, `odom`, `base_link`). Poses exchanged outside the robot are expressed in `map`.
-- **Middleware and network isolation**: nodes use `rmw_zenoh_cpp` connected to a robot-local `rmw_zenohd` router over loopback (UDP multicast disabled). Cross-host links to the operator PC or WAN hub router use Zenoh TCP/TLS with `access_control` rules that isolate robots from each other and keep high-bandwidth raw sensor streams (`camera*`, `lidar*`) local to the robot; see `network-isolation.md`.
+- **Middleware and network isolation**: nodes use `rmw_zenoh_cpp` connected to a robot-local `rmw_zenohd` router over loopback (UDP multicast disabled). Cross-host links to the operator PC or WAN hub router use Zenoh TCP on trusted LAN (with mTLS and peer authentication required over untrusted WAN/Internet) and `access_control` rules that isolate robots from each other and keep high-bandwidth raw sensor streams (`camera*`, `lidar*`) local to the robot; see `network-isolation.md`.
 - **Adding a skill**: define the action interface, implement the action server on top of the matching L1A component, add its skill client, then call it from the Mission executor.
 - **Adding a Behavior Tree**: register it with the Mission executor; read and write shared state only through the World Model.
 - **Adding a hardware device**: add it to `hardware-spec.md`, add a driver (L0), expose it via `ros2_control` or a ROS topic/service, and update the L0 table.

@@ -392,7 +392,7 @@ services:
     networks:
       net_r1:
         ipv4_address: 10.242.10.11
-    command: ["/testbed/scripts/start_zenoh_robot.sh"]
+    command: ["bash", "/testbed/scripts/start_zenoh_robot.sh"]
 
   zenoh_r2:
     <<: *common-image
@@ -411,7 +411,7 @@ services:
     networks:
       net_r2:
         ipv4_address: 10.242.20.12
-    command: ["/testbed/scripts/start_zenoh_robot.sh"]
+    command: ["bash", "/testbed/scripts/start_zenoh_robot.sh"]
 
   zenoh_r3:
     <<: *common-image
@@ -430,7 +430,7 @@ services:
     networks:
       net_r3:
         ipv4_address: 10.242.40.13
-    command: ["/testbed/scripts/start_zenoh_robot.sh"]
+    command: ["bash", "/testbed/scripts/start_zenoh_robot.sh"]
 
   zenoh_op:
     <<: *common-image

@@ -142,6 +142,18 @@ class CheckedInConfigsContractTests(unittest.TestCase):
             self.assertEqual(proto.text, "SUPER_CLIENT")
             self.assertEqual(addr.text, expected_ip)
 
+    def test_compose_invokes_shell_entrypoints_via_bash(self) -> None:
+        compose_text = (TESTBED_DIR / "compose.yaml").read_text(encoding="utf-8")
+        self.assertNotIn(
+            'command: ["/testbed/scripts/start_zenoh_robot.sh"]', compose_text
+        )
+        self.assertEqual(
+            compose_text.count(
+                'command: ["bash", "/testbed/scripts/start_zenoh_robot.sh"]'
+            ),
+            3,
+        )
+
 
 class ZenohAclSecurityPolicyTests(unittest.TestCase):
     def setUp(self) -> None:

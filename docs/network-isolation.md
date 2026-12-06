@@ -70,8 +70,8 @@ flowchart LR
         ZH["Hub rmw_zenohd (0.0.0.0:7447)"] <--> TOOLS["Foxglove / Per-Robot tf2 Buffers / CLI"]
     end
 
-    Z1 -->|"Outbound TCP/TLS (telemetry + RPC only)"| NAT
-    Z2 -->|"Outbound TCP/TLS (telemetry + RPC only)"| NAT
+    Z1 -->|"Outbound TCP (LAN) / mTLS (WAN)"| NAT
+    Z2 -->|"Outbound TCP (LAN) / mTLS (WAN)"| NAT
     NAT --> ZH
 ```
 
@@ -83,6 +83,7 @@ flowchart LR
    - Ingress `@ros2_lv` rules should match `MS` (subscribers) and `SC` (service clients) by target contract key (`@ros2_lv/0/*/*/*/MS/*/*/*/%<robot_id>%heartbeat/**`, `@ros2_lv/0/*/*/*/SC/*/*/*/%<robot_id>%mission_cmd/**`) rather than pinning caller namespace, so default-namespace CLI tools (`ros2 service call`, `Foxglove`) work while `/robot_2/*` tokens stay blocked from `robot_1`.
 3. **Parameterized router configs for $N$ robots:** [`isolation_testbed/zenoh_acl.py`](../research/inf-b/dds-zenoh/isolation_testbed/zenoh_acl.py) generates robot router ACL configs from `ROBOT_ID` at container startup (with [`configs/zenoh_robot1_router.json5`](../research/inf-b/dds-zenoh/configs/zenoh_robot1_router.json5) checked in and unit-tested against drift).
 4. **Clean context shutdown:** nodes must call `rclpy.shutdown()` / `rclcpp::shutdown()` before process exit to avoid Zenoh's Tokio TLS destruction order panic (`ros2/rmw_zenoh#170`).
+5. **Testbed scope (TCP + Docker ACL) vs Internet security (TLS + authentication):** the Docker Compose testbed evaluated plain TCP transport (`tcp/`) and directional interface-scoped `access_control` filtering inside isolated Docker bridge/NAT networks. Before exposing a hub router over untrusted networks or the public Internet, **TLS/mTLS encryption (`tls/` or `quic/` endpoints with `enable_mtls: true`) and cryptographic peer authentication (`cert_common_names` / SROS2 enclaves via `zenoh_security_tools` or Zenoh user/pubkey auth)** must be configured as a separate deployment step.
 
 ---
 
@@ -105,7 +106,7 @@ All 10 scenarios were executed and contract-verified via [`research/inf-b/dds-ze
 
 ### Key Takeaways from Measurements
 - **99.91% WAN/Wi-Fi bandwidth reduction:** Zenoh interface ACL reduced operator link utilization from **9,264-9,433 KiB/s** (DDS LAN/Unicast/Discovery Server) down to **8.86 KiB/s** for 2 robots and **13.48 KiB/s** for 3 robots (~4.5 KiB/s per robot), completely hiding `camera1/image_raw` and `lidar1/scan` from remote subscribers (`count_publishers == 0`, `0` frames leaked) while onboard perception processed 100% of local camera and lidar frames over loopback.
-- **Live WAN spoofing and service-hijacking defense:** during Scenario 5a, a rogue WAN node (`security_and_loopback_probe.py --mode wan-adversary`) attempted to inject fake `/robot_1/tf` (`y = -999 m`), global `/tf`, fake `/robot_2/heartbeat`, camera/lidar frames, and a hijacked `/robot_1/mission_cmd` server. Directional hub and robot ACLs (`put` and `declare_queryable` restricted on WAN ingress) blocked 100% of spoofed frames and preserved authentic RPC responses.
+- **Directional ACL filtering on the Docker TCP testbed:** during Scenario 5a, an unauthenticated WAN node on the Docker network (`security_and_loopback_probe.py --mode wan-adversary`) attempted to inject fake `/robot_1/tf` (`y = -999 m`), global `/tf`, fake `/robot_2/heartbeat`, camera/lidar frames, and a hijacked `/robot_1/mission_cmd` server. Directional hub and robot interface ACLs (`put` and `declare_queryable` restricted on WAN ingress) blocked 100% of spoofed frames over TCP; for real Internet links, this ACL layer must be paired with mTLS and peer authentication.
 - **Independent multi-robot `/tf` trees without frame prefixes (Issue #45 ready):** all 3 robots in Scenario 5d published unprefixed `map -> odom -> base_link -> camera1_link / lidar1_link` transforms into `/<robot_id>/tf` and `/<robot_id>/tf_static` at distinct `map`-frame coordinates (`y = 1.0, 2.0, 3.0 m`), resolving cleanly in per-robot `tf2_ros.Buffer` instances on `operator_pc` with zero frame-prefix violations or cross-tree contamination.
 - **True NAT traversal and fault resilience:** unlike FastDDS Discovery Server (`0/5` RPCs across `MASQUERADE` NAT), Zenoh succeeded 100% across NAT (`2.4-2.5 ms` RTT), under `40+-10 ms` delay with `5%` packet loss (`5/5` RPCs), and across a full `zenohd_hub` restart (`24` local camera frames processed uninterrupted on `robot_1` during hub downtime, followed by automatic session & `tf_static` recovery).
 
@@ -113,7 +114,7 @@ All 10 scenarios were executed and contract-verified via [`research/inf-b/dds-ze
 
 ## 5. Integration Pattern for Root `compose.yaml`
 
-When integrating into the repository's root `compose.yaml` (`dev`/`runtime`, `sim`/`real` profiles in #1):
+Production integration into the repository's root `compose.yaml` (`dev`/`runtime`, `sim`/`real` profiles) will be submitted as a dedicated follow-up PR once the base Docker layout in #1 and #50 is finalized (with TLS and authentication added before Internet WAN use):
 
 1. **Install `ros-lyrical-rmw-zenoh-cpp`** in the base `Dockerfile` stage.
 2. **Robot container environment (`sim` and `real`):**
