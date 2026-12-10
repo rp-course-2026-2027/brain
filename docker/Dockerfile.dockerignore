@@ -1,0 +1,15 @@
+**
+!docker/
+!docker/scripts/
+!docker/scripts/*.sh
+!workspace/
+!workspace/**
+workspace/build/
+workspace/install/
+workspace/log/
+workspace/.ccache/
+**/.git
+**/.env
+**/.venv
+**/__pycache__
+**/*.pyc
