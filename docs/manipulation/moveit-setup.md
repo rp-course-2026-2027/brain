@@ -52,7 +52,7 @@ Checkpoints to hit, in order:
 | A3 | Plan to a joint goal (Joints tab sliders) and to `<random valid>` | plan succeeds, or fails with a real reason (unreachable, collision) | OK: `<random valid>` plans succeed; setting `panda_joint6` to -1 deg fails: goal state self-collision `panda_hand` - `panda_link5` (`Goal state colliding links`, OMPL: `Unable to sample any valid states for goal tree`) |
 | A4 | Execute (fake controllers) | robot moves in RViz, Execution tab reports success | OK: 1x `Execute request success`, 3x `Plan and Execute request complete`; replaying a finished plan aborts with `Invalid Trajectory: start point deviates from current robot state` |
 | A5 | Collision behaviour | plan through a table/box in the scene, see it route around | OK: Box added in Scene Objects; plans route around it; forcing the goal inside the box makes Plan fail (6 aborted requests in the 2026-12-14 session) |
-| A6 | Inspect the interfaces | `ros2 action list \| grep move_action`, `ros2 topic list \| grep planning_scene` | OK: `/joint_states` ~100 Hz; nodes /move_group /robot_state_publisher /controller_manager; actions /move_action /execute_trajectory; controllers joint_state_broadcaster + panda_arm_controller + panda_hand_controller active (`setup/03-live-check.sh`) |
+| A6 | Inspect the interfaces | `ros2 action list \| grep move_action`, `ros2 topic list \| grep planning_scene` | OK: `/joint_states` ~100 Hz; nodes /move_group /robot_state_publisher /controller_manager; actions /move_action /execute_trajectory; controllers joint_state_broadcaster + panda_arm_controller + panda_hand_controller active (`ros2 control list_controllers`) |
 
 Notes to write down here (distro quirks, missing packages, headless/no-GPU workarounds, RViz plugin errors):
 
