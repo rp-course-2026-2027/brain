@@ -1,0 +1,35 @@
+x-common: &common
+  build: .
+  image: nav-c-sim:humble
+  network_mode: host
+  ipc: host
+  stdin_open: true
+  tty: true
+  working_dir: /nav-c
+  command: sleep infinity
+  init: true
+  environment:
+    - DISPLAY=${DISPLAY:-:0}
+    - QT_X11_NO_MITSHM=1
+    - GAZEBO_MODEL_DATABASE_URI=
+    - ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-0}
+    - ROS_LOCALHOST_ONLY=${ROS_LOCALHOST_ONLY:-1}
+
+services:
+  sim:
+    <<: *common
+    container_name: nav-c-sim-headless
+    volumes:
+      - ..:/nav-c:z
+
+  gui:
+    <<: *common
+    profiles: ["gui"]
+    container_name: nav-c-sim-gui
+    devices:
+      - /dev/dri:/dev/dri
+    security_opt:
+      - label=disable
+    volumes:
+      - ..:/nav-c:z
+      - /tmp/.X11-unix:/tmp/.X11-unix:rw
