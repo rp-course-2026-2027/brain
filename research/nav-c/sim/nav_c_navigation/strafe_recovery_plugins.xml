@@ -1,0 +1,10 @@
+<library path="strafe_recovery">
+  <class
+    name="nav_c_navigation/StrafeRecovery"
+    type="nav_c_navigation::StrafeRecovery"
+    base_class_type="nav2_core::Behavior">
+    <description>
+      Collision-checked lateral recovery.
+    </description>
+  </class>
+</library>
