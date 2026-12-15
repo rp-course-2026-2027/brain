@@ -27,7 +27,7 @@ case "${1:-}" in
     features)
         shift
         if [[ "$#" -eq 0 ]]; then
-            echo "Select at least one feature: control, nav2, moveit." >&2
+            echo "Select at least one feature: control, nav2, moveit, perception." >&2
             exit 2
         fi
         packages=()
@@ -48,6 +48,10 @@ case "${1:-}" in
                 moveit)
                     packages+=("ros-${ROS_DISTRO}-moveit${MOVEIT_VERSION:+=$MOVEIT_VERSION}")
                     ;;
+                perception)
+                    packages+=("ros-${ROS_DISTRO}-vision-msgs" python3-pip)
+                    install_perception_python=1
+                    ;;
                 *)
                     echo "Unknown dependency feature: $feature" >&2
                     exit 2
@@ -56,6 +60,17 @@ case "${1:-}" in
         done
         apt-get update
         apt-get install -y --no-install-recommends "${packages[@]}"
+        if [[ -n "${install_perception_python:-}" ]]; then
+            pip install --no-cache-dir --break-system-packages \
+                --index-url https://download.pytorch.org/whl/cpu \
+                "torch${TORCH_VERSION:+==$TORCH_VERSION}" "torchvision${TORCHVISION_VERSION:+==$TORCHVISION_VERSION}"
+            # Debian-installed packages (typing_extensions, urllib3, requests, ...) have no pip RECORD
+            # file, so pip cannot replace them. Install over them into /usr/local instead, and keep
+            # numpy at the system version so ROS Python packages keep the ABI they were built against.
+            system_numpy="$(python3 -c 'import numpy; print(numpy.__version__)')"
+            pip install --no-cache-dir --break-system-packages --ignore-installed \
+                "ultralytics${ULTRALYTICS_VERSION:+==$ULTRALYTICS_VERSION}" "numpy==${system_numpy}"
+        fi
         ;;
     build)
         apt-get update

@@ -1,2 +1,28 @@
 name: brain
-services: {}
+services:
+  perception:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+      target: runtime
+      args:
+        DEPENDENCY_IMAGE: perception
+    image: brain/perception:dev
+    network_mode: host
+    ipc: host
+    environment:
+      ROS_DOMAIN_ID: ${ROS_DOMAIN_ID:-0}
+      YOLO_CONFIG_DIR: /models/.ultralytics
+    volumes:
+      - perception-models:/models
+    working_dir: /models
+    command:
+      - ros2
+      - launch
+      - perception_detection
+      - detection.launch.py
+      - robot_id:=${ROBOT_ID:-robot1}
+      - image_topic:=${IMAGE_TOPIC:-camera1/color/image_raw}
+
+volumes:
+  perception-models:

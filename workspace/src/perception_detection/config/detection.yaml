@@ -1,0 +1,10 @@
+perception_detection:
+  ros__parameters:
+    # "yolo": closed-set (COCO or fine-tuned cube weights); classes only filter output.
+    # "yolo_world": open-vocabulary; classes are text prompts.
+    backend: yolo_world
+    model: yolov8s-worldv2.pt
+    classes: ["cube", "toy block", "bottle", "cup", "box", "ball"]
+    confidence: 0.25
+    device: cpu
+    image_size: 640

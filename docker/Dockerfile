@@ -42,6 +42,15 @@ USER root
 RUN install-dependencies features moveit
 USER brain
 
+FROM core AS perception
+ARG TORCH_VERSION
+ARG TORCHVISION_VERSION
+ARG ULTRALYTICS_VERSION
+USER root
+RUN install-dependencies features perception \
+    && mkdir -p /models && chown brain:brain /models
+USER brain
+
 FROM core AS full
 ARG ROS2_CONTROL_VERSION
 ARG ROS2_CONTROLLERS_VERSION
@@ -70,6 +79,13 @@ USER brain
 CMD ["sleep", "infinity"]
 
 FROM ${DEPENDENCY_IMAGE} AS runtime
+USER root
+RUN apt-get update && apt-get install -y --no-install-recommends libgl1 && rm -rf /var/lib/apt/lists/*
+# YOLO-World needs OpenAI CLIP (ultralytics fork) at runtime; --no-deps keeps torch/numpy untouched.
+RUN apt-get update && apt-get install -y --no-install-recommends git \
+    && pip install --no-cache-dir --break-system-packages --no-deps git+https://github.com/ultralytics/CLIP.git \
+    && pip install --no-cache-dir --break-system-packages ftfy regex tqdm \
+    && apt-get purge -y git && rm -rf /var/lib/apt/lists/*
 COPY --from=build --chown=brain:brain /workspace/install/ /workspace/install/
 USER brain
 CMD ["sleep", "infinity"]

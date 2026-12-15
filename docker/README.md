@@ -17,6 +17,7 @@ needed by a service:
 | `nav2` | Core + Nav2 and its bring-up package |
 | `moveit` | Core + MoveIt |
 | `full` | Core + control, Nav2 and MoveIt |
+| `perception` | Core + vision_msgs, PyTorch (CPU) and Ultralytics |
 
 Each feature inherits `core`. The selected apt packages bring their transitive
 requirements, which may overlap with other features. `core` does not explicitly
