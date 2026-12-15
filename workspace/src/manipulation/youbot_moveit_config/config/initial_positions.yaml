@@ -1,0 +1,9 @@
+# Default initial positions for the youBot arm (within URDF soft limits)
+initial_positions:
+  arm_joint_1: 0.5
+  arm_joint_2: 0.5
+  arm_joint_3: -1.0
+  arm_joint_4: 0.5
+  arm_joint_5: 0.5
+  gripper_finger_joint_l: 0.005
+  gripper_finger_joint_r: 0.005
