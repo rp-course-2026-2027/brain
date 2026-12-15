@@ -89,9 +89,16 @@ fi
 echo "== Stage B: generated configuration for the youBot"
 if [ -f "${CONFIG_DIR}/youbot.urdf" ] || [ -f "${CONFIG_DIR}/youbot.urdf.xacro" ]; then
   ok "URDF in config/"
+elif have_cmd ros2 && have_pkg youbot_description; then
+  YOUBOT_DESC_SHARE="$(ros2 pkg prefix youbot_description)/share/youbot_description"
+  if [ -f "${YOUBOT_DESC_SHARE}/robots/youbot.urdf.xacro" ]; then
+    ok "URDF from youbot_description (robots/youbot.urdf.xacro)"
+  else
+    fail "youbot_description installed, but robots/youbot.urdf.xacro is missing"
+  fi
 else
-  fail "no config/youbot.urdf or config/youbot.urdf.xacro"
-  note "load the URDF from youbot_description in the Setup Assistant"
+  fail "no config/youbot.urdf(.xacro) and youbot_description package not found"
+  note "install/build youbot_description or generate a URDF copy via Setup Assistant"
 fi
 
 if [ -f "${CONFIG_DIR}/youbot.srdf" ]; then

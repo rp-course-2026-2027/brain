@@ -1,0 +1,41 @@
+# Proposed controller configuration for the youBot arm + gripper.
+# Not started by the planning-only demo; waiting on PLT ros2_control interface (#44).
+controller_manager:
+  ros__parameters:
+    update_rate: 100  # Hz
+
+    arm_controller:
+      type: joint_trajectory_controller/JointTrajectoryController
+
+    gripper_controller:
+      type: joint_trajectory_controller/JointTrajectoryController
+
+    joint_state_broadcaster:
+      type: joint_state_broadcaster/JointStateBroadcaster
+
+arm_controller:
+  ros__parameters:
+    command_interfaces:
+      - position
+    state_interfaces:
+      - position
+      - velocity
+    joints:
+      - arm_joint_1
+      - arm_joint_2
+      - arm_joint_3
+      - arm_joint_4
+      - arm_joint_5
+    allow_nonzero_velocity_at_trajectory_end: false
+
+gripper_controller:
+  ros__parameters:
+    command_interfaces:
+      - position
+    state_interfaces:
+      - position
+      - velocity
+    joints:
+      - gripper_finger_joint_l
+      - gripper_finger_joint_r
+    allow_nonzero_velocity_at_trajectory_end: false
