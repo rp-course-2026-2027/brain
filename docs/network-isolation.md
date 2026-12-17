@@ -50,30 +50,76 @@ When operating multiple robots alongside an operator workstation (or fleet tools
 
 ## 3. Recommended Target Architecture
 
-We recommend standardizing on **`rmw_zenoh_cpp`** across both single-robot and multi-robot deployments, paired with the existing L4 HTTP `Robot API` (`docs/architecture.md`) for mission submission:
+We recommend standardizing on **`rmw_zenoh_cpp`** across both single-robot and multi-robot deployments, paired with the L4 HTTP `Robot API` (`docs/architecture.md`). Rather than blanket-blocking off-robot traffic, network boundaries are organized around **three interaction classes** and **five operational scenarios** so debugging, remote recovery, and external GPU offload remain practical without sacrificing isolation:
 
 ```mermaid
 flowchart LR
     subgraph R1["Robot 1 · net_r1"]
         R1C["D435 cameras + lidars"] -->|"loopback / SHM"| R1N["Nodes in /robot_1"]
-        R1N <-->|"lo (unrestricted)"| Z1["Local rmw_zenohd (ACL on eth0)"]
+        R1N -->|"TTL debug republisher"| R1D["/robot_1/debug/* (compressed)"]
+        R1N <-->|"lo (unrestricted)"| Z1["Local rmw_zenohd (ACL + downsampling)"]
+        R1API["L4 Robot API (HTTP)"] --> R1N
     end
 
     subgraph R2["Robot 2..N · net_r2..N"]
-        R2C["D435 cameras + lidars"] -->|"loopback / SHM"| R2N["Nodes in /robot_2..N"]
-        R2N <-->|"lo (unrestricted)"| Z2["Local rmw_zenohd (ACL on eth0)"]
+        R2N["Nodes in /robot_2..N"] <-->|"lo"| Z2["Local rmw_zenohd (ACL + downsampling)"]
     end
 
     NAT["Wi-Fi / LTE / NAT"]
 
     subgraph OP["Operator PC / Cloud Hub · net_wan"]
-        ZH["Hub rmw_zenohd (0.0.0.0:7447)"] <--> TOOLS["Foxglove / Per-Robot tf2 Buffers / CLI"]
+        ZH["Hub rmw_zenohd (0.0.0.0:7447)"] <--> TOOLS["Foxglove / Teleop / CLI"]
+        OPHTTP["Operator UI / Client"]
     end
 
-    Z1 -->|"Outbound TCP (LAN) / mTLS (WAN)"| NAT
-    Z2 -->|"Outbound TCP (LAN) / mTLS (WAN)"| NAT
-    NAT --> ZH
+    EXT["External GPU / Static / Streaming Services"]
+
+    OPHTTP <-->|"HTTP (missions, logs, debug/teleop TTL)"| R1API
+    Z1 <-->|"Outbound TCP (LAN) / mTLS (WAN): telemetry, /debug/*, /teleop/*"| NAT
+    Z2 <-->|"Outbound TCP (LAN) / mTLS (WAN)"| NAT
+    NAT <--> ZH
+    R1N <-->|"Dedicated channel (HTTP/gRPC batch · gRPC/WebRTC stream, keyed by robot_id)"| EXT
 ```
+
+### 3.1 Operational Network Scenarios
+
+#### Class A — Operator <-> Robot
+
+| # | Scenario | Transport & Flow | Security & Bandwidth Guardrails |
+|---|---|---|---|
+| **1** | **Mission & system control (non-ROS 2)** | `operator <-> Robot API (robot_i) <-> Mission Manager` over HTTP(S) | Submit, pause, resume, restart, or cancel missions; query mission status; toggle on-robot rosbag/log file recording; grant finite-TTL leases (`enable_debug_stream`, `enable_teleop`). |
+| **2** | **Telemetry (ROS 2, read-only allowlist)** | `robot_i -> rmw_zenohd -> operator` | Read-only egress allowlist (`diagnostics`, `tf`, `tf_static`, `heartbeat`, mission status, faults). Zenoh router `downsampling` caps egress frequency on `eth0`/`wlan0` (e.g., `tf` <= 10 Hz, `heartbeat`/`diagnostics` <= 2 Hz) so misbehaving nodes cannot saturate Wi-Fi. |
+| **3** | **On-demand debug streaming (ROS 2, TTL-gated)** | `operator -> Robot API: enable_debug_stream` -> `camera1/image_raw -> throttle + compress republisher -> /<robot_id>/debug/camera1/compressed -> rmw_zenohd -> operator` | Raw uncompressed `camera*/image_raw` and `lidar*/scan` remain local by default, while `/<robot_id>/debug/**` is allowlisted for egress with router-level `downsampling` / `low_pass_filter` caps. The republisher carries a mandatory TTL (e.g., 60 s default, renewable via HTTP) and shuts down automatically if the operator disconnects or forgets to disable it. |
+| **4** | **Remote teleoperation (HTTP + ROS 2, TTL-gated)** | `operator -> Robot API: enable_teleop(ttl)` -> operator publishes `/<robot_id>/teleop/cmd_vel` -> `rmw_zenohd` -> L1B `Safety gate` | `Robot API` authorizes a bounded teleop lease via `Mission Manager` (with both session TTL and dead-man command timeout, e.g. 0.5 s). Zenoh WAN ingress permits `/<robot_id>/teleop/cmd_vel` only while raw `/<robot_id>/cmd_vel` stays local; all teleop commands pass through L1B `Safety gate` (`docs/architecture.md` Rule #5). |
+
+Example Zenoh egress `downsampling` block added to the robot router config on `eth0`/`wlan0`:
+```json5
+downsampling: [
+  {
+    id: "wan_telemetry_cap",
+    interfaces: ["eth0"],
+    flows: ["egress"],
+    messages: ["put"],
+    rules: [
+      { key_expr: "0/robot_1/tf/*/*", freq: 10.0 },
+      { key_expr: "0/robot_1/heartbeat/*/*", freq: 2.0 },
+      { key_expr: "0/robot_1/diagnostics/*/*", freq: 2.0 },
+      { key_expr: "0/robot_1/debug/**", freq: 5.0 },
+    ],
+  },
+]
+```
+
+#### Class B — Robot <-> External Service (Scenario 5: GPU / Static / Streaming Services)
+
+External compute and perception services (`robot_i -> external GPU / streaming service`) use a **dedicated channel separated from the operator Zenoh hub** so heavy inference traffic cannot disrupt telemetry/teleop and robots sharing one GPU server never see each other's ROS graphs:
+
+- **Batch and static services (detect, classify, grasp pose, map assets):** **HTTP/2 or gRPC over TLS** (stateless request/response). Each request includes `robot_id` and `request_id` in headers/metadata, allowing standard reverse-proxy load balancing across multiple robots behind NAT with zero ROS 2 discovery coupling.
+- **Low-latency streaming services (visual servoing, continuous remote inference):** **gRPC bidirectional streaming or WebRTC over TLS** keyed by `robot_id` session token with per-robot FPS/bitrate quotas and automatic local fallback/safe-stop on link loss. If a team prefers ROS-native transport for a GPU node, it must connect over a **dedicated per-service Zenoh router/endpoint** (never the operator hub) with strict per-`robot_id` ACLs.
+
+#### Class C — Robot <-> Robot (Future Fleet Coordination)
+
+By default, robots remain completely isolated from one another (`0` cross-robot discovery or topics). When multi-robot coordination (#41) is introduced, robots exchange only `map`-frame poses and logistics intents via the central Fleet Manager / operator hub (or an explicit read-only allowlisted `/fleet/*` namespace), never by opening intra-robot topics peer-to-peer.
 
 ### Lyrical Luth Implementation Notes (Verified in Testbed)
 1. **Explicit IPv4 router bind:** upstream `DEFAULT_RMW_ZENOH_ROUTER_CONFIG.json5` binds only to `tcp/[::]:7447`, which fails with `Address family not supported by protocol` on IPv4-only Docker bridges. Set `listen.endpoints` explicitly (`["tcp/127.0.0.1:7447"]` on robot routers; `["tcp/0.0.0.0:7447"]` on the hub router).
@@ -112,11 +158,11 @@ All 10 scenarios were executed and contract-verified via [`research/inf-b/dds-ze
 
 ---
 
-## 5. Integration Pattern for Root `compose.yaml`
+## 5. Integration Pattern for `docker/compose.yaml`
 
-Production integration into the repository's root `compose.yaml` (`dev`/`runtime`, `sim`/`real` profiles) will be submitted as a dedicated follow-up PR once the base Docker layout in #1 and #50 is finalized (with TLS and authentication added before Internet WAN use):
+Production integration into `docker/Dockerfile` (`core` stage) and `docker/compose.yaml` (initialized in PR #60) will be submitted as a dedicated follow-up PR once service profiles are finalized with #50 (adding mTLS and peer authentication before any public Internet WAN exposure):
 
-1. **Install `ros-lyrical-rmw-zenoh-cpp`** in the base `Dockerfile` stage.
+1. **Install `ros-lyrical-rmw-zenoh-cpp`** in the `base` / `core` stage of `docker/Dockerfile` (`docker/scripts/install-dependencies.sh`).
 2. **Robot container environment (`sim` and `real`):**
    ```yaml
    environment:
