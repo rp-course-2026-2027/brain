@@ -1,0 +1,64 @@
+<?xml version="1.0"?>
+<robot name="youbot">
+  <link name="base_link"/>
+  <link name="arm1_base_link"/>
+  <link name="arm1_ee_link"/>
+  <link name="arm2_base_link"/>
+  <link name="arm2_ee_link"/>
+  <link name="camera1_link"/>
+  <link name="camera2_link"/>
+  <link name="lidar1_link"/>
+  <link name="lidar2_link"/>
+
+  <joint name="arm1_mount" type="fixed">
+    <parent link="base_link"/>
+    <child link="arm1_base_link"/>
+    <origin xyz="0.16 0.08 0.14" rpy="0 0 0"/>
+  </joint>
+
+  <joint name="arm1_joint_1" type="revolute">
+    <parent link="arm1_base_link"/>
+    <child link="arm1_ee_link"/>
+    <origin xyz="0.0 0.0 0.25" rpy="0 0 0"/>
+    <axis xyz="0 0 1"/>
+    <limit lower="-2.94" upper="2.94" effort="10.0" velocity="1.5"/>
+  </joint>
+
+  <joint name="arm2_mount" type="fixed">
+    <parent link="base_link"/>
+    <child link="arm2_base_link"/>
+    <origin xyz="0.16 -0.08 0.14" rpy="0 0 0"/>
+  </joint>
+
+  <joint name="arm2_joint_1" type="revolute">
+    <parent link="arm2_base_link"/>
+    <child link="arm2_ee_link"/>
+    <origin xyz="0.0 0.0 0.25" rpy="0 0 0"/>
+    <axis xyz="0 0 1"/>
+    <limit lower="-2.94" upper="2.94" effort="10.0" velocity="1.5"/>
+  </joint>
+
+  <joint name="camera1_mount" type="fixed">
+    <parent link="base_link"/>
+    <child link="camera1_link"/>
+    <origin xyz="0.25 0.0 0.35" rpy="0 0 0"/>
+  </joint>
+
+  <joint name="camera2_mount" type="fixed">
+    <parent link="base_link"/>
+    <child link="camera2_link"/>
+    <origin xyz="-0.20 0.0 0.30" rpy="0 0 3.14159"/>
+  </joint>
+
+  <joint name="lidar1_mount" type="fixed">
+    <parent link="base_link"/>
+    <child link="lidar1_link"/>
+    <origin xyz="0.30 0.0 0.10" rpy="0 0 0"/>
+  </joint>
+
+  <joint name="lidar2_mount" type="fixed">
+    <parent link="base_link"/>
+    <child link="lidar2_link"/>
+    <origin xyz="-0.30 0.0 0.10" rpy="0 0 3.14159"/>
+  </joint>
+</robot>

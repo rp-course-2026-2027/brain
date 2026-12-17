@@ -1,0 +1,140 @@
+x-tf-image: &tf-image
+  image: brain-inf-b-multi-robot-tf:lyrical
+  build:
+    context: .
+    dockerfile: Dockerfile
+  volumes:
+    - ./urdf:/testbed/urdf:ro
+    - ./launch:/testbed/launch:ro
+    - ./tf_testbed:/testbed/tf_testbed:ro
+    - ./scripts:/testbed/scripts:ro
+
+x-zenoh-client-env: &zenoh-client-env
+  RMW_IMPLEMENTATION: rmw_zenoh_cpp
+  ROS_DOMAIN_ID: "0"
+  ZENOH_ROUTER_CHECK_ATTEMPTS: "15"
+  ZENOH_CONFIG_OVERRIDE: 'mode="client";connect/endpoints=["tcp/10.243.0.10:7447"]'
+
+services:
+  zenohd:
+    <<: *tf-image
+    profiles: ["global-tf-collision", "namespaced-tf-zenoh"]
+    environment:
+      ZENOH_CONFIG_OVERRIDE: 'listen/endpoints=["tcp/0.0.0.0:7447"];scouting/multicast/enabled=false'
+    networks:
+      tf_net:
+        ipv4_address: 10.243.0.10
+    healthcheck:
+      test: ["CMD-SHELL", "python3 -c \"import socket; socket.create_connection(('127.0.0.1', 7447), 0.2).close()\""]
+      interval: 500ms
+      timeout: 2s
+      retries: 15
+    command: >
+      bash -c "source /opt/ros/lyrical/setup.bash &&
+      exec ros2 run rmw_zenoh_cpp rmw_zenohd"
+
+  # Profile 1: Default global /tf (demonstrates frame collision across 2 robots)
+  global_r1:
+    <<: *tf-image
+    profiles: ["global-tf-collision"]
+    depends_on:
+      zenohd:
+        condition: service_healthy
+    environment: *zenoh-client-env
+    networks:
+      tf_net:
+        ipv4_address: 10.243.0.11
+    command: >
+      bash -c "source /opt/ros/lyrical/setup.bash &&
+      exec ros2 launch /testbed/launch/robot_tf_bringup.launch.py robot_id:=robot_1 map_y:=1.0 use_tf_remapping:=false"
+
+  global_r2:
+    <<: *tf-image
+    profiles: ["global-tf-collision"]
+    depends_on:
+      zenohd:
+        condition: service_healthy
+    environment: *zenoh-client-env
+    networks:
+      tf_net:
+        ipv4_address: 10.243.0.12
+    command: >
+      bash -c "source /opt/ros/lyrical/setup.bash &&
+      exec ros2 launch /testbed/launch/robot_tf_bringup.launch.py robot_id:=robot_2 map_y:=2.0 use_tf_remapping:=false"
+
+  # Profile 2: Recommended /<robot_id>/tf + /<robot_id>/tf_static + operator-side /fleet/tf relay
+  ns_r1:
+    <<: *tf-image
+    profiles: ["namespaced-tf-zenoh"]
+    depends_on:
+      zenohd:
+        condition: service_healthy
+    environment: *zenoh-client-env
+    networks:
+      tf_net:
+        ipv4_address: 10.243.0.21
+    command: >
+      bash -c "source /opt/ros/lyrical/setup.bash &&
+      exec ros2 launch /testbed/launch/robot_tf_bringup.launch.py robot_id:=robot_1 map_y:=1.0 use_tf_remapping:=true"
+
+  ns_r2:
+    <<: *tf-image
+    profiles: ["namespaced-tf-zenoh"]
+    depends_on:
+      zenohd:
+        condition: service_healthy
+    environment: *zenoh-client-env
+    networks:
+      tf_net:
+        ipv4_address: 10.243.0.22
+    command: >
+      bash -c "source /opt/ros/lyrical/setup.bash &&
+      exec ros2 launch /testbed/launch/robot_tf_bringup.launch.py robot_id:=robot_2 map_y:=2.0 use_tf_remapping:=true"
+
+  ns_r3:
+    <<: *tf-image
+    profiles: ["namespaced-tf-zenoh"]
+    depends_on:
+      zenohd:
+        condition: service_healthy
+    environment: *zenoh-client-env
+    networks:
+      tf_net:
+        ipv4_address: 10.243.0.23
+    command: >
+      bash -c "source /opt/ros/lyrical/setup.bash &&
+      exec ros2 launch /testbed/launch/robot_tf_bringup.launch.py robot_id:=robot_3 map_y:=3.0 use_tf_remapping:=true"
+
+  fleet_tf_relay:
+    <<: *tf-image
+    profiles: ["namespaced-tf-zenoh"]
+    depends_on:
+      zenohd:
+        condition: service_healthy
+    environment: *zenoh-client-env
+    networks:
+      tf_net:
+        ipv4_address: 10.243.0.30
+    command: >
+      bash -c "source /opt/ros/lyrical/setup.bash &&
+      exec python3 /testbed/scripts/fleet_tf_relay.py --robots robot_1,robot_2,robot_3"
+
+  operator_pc:
+    <<: *tf-image
+    profiles: ["global-tf-collision", "namespaced-tf-zenoh"]
+    depends_on:
+      zenohd:
+        condition: service_healthy
+    environment: *zenoh-client-env
+    networks:
+      tf_net:
+        ipv4_address: 10.243.0.40
+    command: ["sleep", "infinity"]
+
+networks:
+  tf_net:
+    driver: bridge
+    internal: true
+    ipam:
+      config:
+        - subnet: 10.243.0.0/24
