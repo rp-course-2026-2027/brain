@@ -5,6 +5,7 @@ ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && apt-get install -y --no-install-recommends \
         ros-humble-gazebo-ros-pkgs \
         ros-humble-xacro \
+	ros-humble-laser-filters \
         ros-humble-robot-state-publisher \
         ros-humble-joint-state-publisher \
 	ros-humble-cartographer-ros \

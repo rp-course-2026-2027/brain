@@ -10,7 +10,9 @@ from launch_ros.actions import Node, PushRosNamespace
 
 def generate_launch_description():
     pkg_nav_a = get_package_share_directory('nav_a_cartographer')
-
+    filter_config = os.path.join(
+        pkg_nav_a, 'config', 'laser_filter.yaml'
+    )
     namespace = LaunchConfiguration('namespace')
     use_sim_time = LaunchConfiguration('use_sim_time')
     use_rviz = LaunchConfiguration('use_rviz')
@@ -25,12 +27,43 @@ def generate_launch_description():
     remappings = [
         ('/tf', 'tf'),
         ('/tf_static', 'tf_static'),
-        ('scan_1', scan_topic),
-        ('scan_2', rear_scan_topic),
+        ('scan_1', 'front_scan_filtered'),
+        ('scan_2', 'rear_scan_filtered'),
     ]
 
     cartographer_group = GroupAction([
         PushRosNamespace(namespace),
+	        # Front LiDAR angular filter
+        Node(
+            package='laser_filters',
+            executable='scan_to_scan_filter_chain',
+            name='front_laser_filter',
+            output='screen',
+            parameters=[
+                filter_config,
+                {'use_sim_time': use_sim_time},
+            ],
+            remappings=[
+                ('scan', scan_topic),
+                ('scan_filtered', 'front_scan_filtered'),
+            ],
+        ),
+
+        # Rear LiDAR angular filter
+        Node(
+            package='laser_filters',
+            executable='scan_to_scan_filter_chain',
+            name='rear_laser_filter',
+            output='screen',
+            parameters=[
+                filter_config,
+                {'use_sim_time': use_sim_time},
+            ],
+            remappings=[
+                ('scan', rear_scan_topic),
+                ('scan_filtered', 'rear_scan_filtered'),
+            ],
+        ),
         Node(
             package='cartographer_ros',
             executable='cartographer_node',
