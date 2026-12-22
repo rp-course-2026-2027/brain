@@ -7,6 +7,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         ros-humble-xacro \
         ros-humble-robot-state-publisher \
         ros-humble-joint-state-publisher \
+	ros-humble-cartographer-ros \
         python3-colcon-common-extensions \
     && rm -rf /var/lib/apt/lists/*
 

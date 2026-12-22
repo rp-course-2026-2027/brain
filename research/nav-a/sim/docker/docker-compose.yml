@@ -21,6 +21,7 @@ services:
     container_name: nav-a-sim-headless
     volumes:
       - ..:/nav-a-sim:z
+      - ../../nav_a_cartographer:/nav-a-sim/nav_a_cartographer:ro
 
   gui:
     <<: *common
@@ -32,4 +33,5 @@ services:
       - label=disable
     volumes:
       - ..:/nav-a-sim:z
+      - ../../nav_a_cartographer:/nav-a-sim/nav_a_cartographer:ro
       - /tmp/.X11-unix:/tmp/.X11-unix:rw
