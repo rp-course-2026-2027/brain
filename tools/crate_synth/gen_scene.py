@@ -687,6 +687,7 @@ def tomato_mesh(rng, idx, profile=None, produce=None):
         me = bpy.data.meshes.new(f"tomato_{name}_{idx}")
         bm = bmesh.new()
         bmesh.ops.create_uvsphere(bm, u_segments=us, v_segments=vs, radius=1.0)
+        bm.verts.index_update()
         dirs = {}
         for v in bm.verts:
             d = v.co.normalized()
@@ -1392,4 +1393,5 @@ def main():
         )
 
 
-main()
+if __name__ == "__main__":
+    main()

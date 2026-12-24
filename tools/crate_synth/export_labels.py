@@ -180,7 +180,7 @@ def export_frame(d, args):
         "produce": meta.get("produce", "tomato"),
         "width": W,
         "height": H,
-        "tool": "crate_synth (Blender/Cycles render)",
+        "tool": f"crate_synth ({meta.get('backend', 'Blender/Cycles render')})",
         "class_ids": [0, 1],
         "class_names": TOP_LAYER_CLASSES if top_layer else CLASS_NAMES,
         "background_id": 0,

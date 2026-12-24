@@ -1,11 +1,59 @@
 # Synthetic crate dataset
 
 Generate RGB images and instance annotations for detecting the top layer of
-produce in a crate. Blender settles the objects with rigid-body physics,
-renders the training image, and measures vertical occlusion with a separate
-orthographic pass.
+produce in a crate. The Isaac Sim backend builds the scene, settles the
+objects with PhysX, and captures RGB and instance IDs with Replicator or
+an in-process software camera.
 
-## Run
+## Run in Isaac Sim
+
+Use the [Isaac Sim standalone Python environment](https://docs.isaacsim.omniverse.nvidia.com/latest/installation/install_python.html#default-python-environment).
+Run from this directory and set `ISAAC_SIM_DIR` to the installation directory.
+The exporter uses the same NumPy, OpenCV, and Pillow dependencies as the
+Blender workflow.
+
+```bash
+"$ISAAC_SIM_DIR/python.sh" gen_isaac.py --out renders/isaac --renderer software --count 10 --export-usd
+```
+
+The software camera uses PhysX for the scene and traces camera rays on the
+CPU against the crate and produce proxies. It uses simple lighting and
+writes the same file formats as Replicator. Select `--renderer replicator`
+on an Isaac Sim and NVIDIA driver combination that supports RTX rendering.
+
+The top-layer label compares the upper surfaces of ellipsoid proxies at
+the settled PhysX poses on a grid of vertical rays. Crate walls are excluded
+from this calculation. The training mask follows the RGB camera and can
+include objects partially hidden from above.
+One run writes the images, masks, and labels. Adjust the overlap threshold
+with `--hidden-tol` (0.05 by default) and the minimum mask area with `--min-area`.
+Use `--view top` for overhead training images or `--start-frame` to resume
+a batch. This workflow needs no external simulation assets.
+
+### Textured tomatoes with RTX
+
+Baked tomato assets and RTX capture were verified with Isaac Sim 6.3.
+Bake a reusable asset pack once from the detailed Blender tomato meshes.
+Add `--skins /path/to/skins` to bake photo-derived skins prepared by
+`make_skins.py`; otherwise the existing procedural skin is baked.
+
+```bash
+blender -b --factory-startup --python-exit-code 1 -P prepare_isaac_assets.py -- --out profiles/tomato-appearance
+"$ISAAC_SIM_DIR/python.sh" gen_isaac.py --out renders/isaac-rtx \
+  --renderer replicator --appearance-assets profiles/tomato-appearance \
+  --items 60 --width 1280 --height 960 --subframes 32 --export-usd
+```
+
+The pack includes mesh normals, UVs, albedo, and roughness. Isaac Sim
+settles the meshes with PhysX and renders them with RTX Path Tracing.
+The crate uses visible slats and separate collision walls. Two area lights
+provide soft directional highlights and shadows. The exported training image
+uses the existing camera effects, while `render.png` keeps the original RTX
+capture. Blender is used only
+to prepare the reusable assets. Keep the pack available when reopening
+an exported USD scene.
+
+## Run in Blender
 
 Use Blender 5.3 and a Python environment with NumPy, OpenCV, and Pillow.
 Run these commands from this directory.
@@ -34,7 +82,7 @@ Fruits-360 archive, run:
 
 ```bash
 python measure_produce.py /path/to/fruits-360_100x100.zip lemon --out profiles/lemon.json
-blender -b --factory-startup --python-exit-code 1 -P gen_scene.py -- --out renders/lemon --produce-profile profiles/lemon.json --tomatoes 20,30 --top-layer-pass
+"$ISAAC_SIM_DIR/python.sh" gen_isaac.py --out renders/lemon --renderer software --produce-profile profiles/lemon.json --items 25
 ```
 
 The generated models use colour and silhouette proportions measured from the
@@ -44,11 +92,10 @@ from existing labelled photos can be prepared with `make_skins.py`.
 Fruits-360 photos are by [Mihai Oltean](https://github.com/fruits-360/fruits-360-100x100)
 under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 
-## Isaac Sim and references
+## USD and references
 
-`--export-usd` exports a static `scene.usdc` with settled poses. The file was
-opened with OpenUSD. Running physics in Isaac Sim requires configuring rigid
-bodies and colliders there. [Isaac Sim Replicator scene example](https://docs.isaacsim.omniverse.nvidia.com/latest/replicator_tutorials/tutorial_replicator_scene_based_sdg.html)
+Both generators can export `scene.usdc` with settled poses. The Isaac Sim
+scene also contains the physics setup. [Isaac Sim Replicator scene example](https://docs.isaacsim.omniverse.nvidia.com/5.1.0/replicator_tutorials/tutorial_replicator_scene_based_sdg.html)
 
 The [BlenderProc2 paper](https://joss.theoj.org/papers/10.21105/joss.04901)
 and [BOP physics example](https://github.com/DLR-RM/BlenderProc/tree/main/examples/datasets/bop_object_physics_positioning)
