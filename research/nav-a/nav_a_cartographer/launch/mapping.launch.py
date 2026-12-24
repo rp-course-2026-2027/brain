@@ -20,6 +20,7 @@ def generate_launch_description():
     publish_period_sec = LaunchConfiguration('publish_period_sec')
     configuration_directory = LaunchConfiguration('configuration_directory')
     configuration_basename = LaunchConfiguration('configuration_basename')
+    load_state_filename = LaunchConfiguration('load_state_filename')
     scan_topic = LaunchConfiguration('scan_topic')
     rear_scan_topic = LaunchConfiguration('rear_scan_topic')
     rviz_config = LaunchConfiguration('rviz_config')
@@ -73,6 +74,8 @@ def generate_launch_description():
             arguments=[
                 '-configuration_directory', configuration_directory,
                 '-configuration_basename', configuration_basename,
+                ['-load_state_filename=', load_state_filename],
+                '-load_frozen_state=true',
             ],
             remappings=remappings,
         ),
@@ -116,6 +119,7 @@ def generate_launch_description():
             default_value='cartographer_2d.lua',
             description='Cartographer Lua config filename.',
         ),
+        DeclareLaunchArgument('load_state_filename', default_value=''),
         DeclareLaunchArgument('scan_topic', default_value='front_scan', description='2D LaserScan input topic.'),
         DeclareLaunchArgument('rear_scan_topic', default_value='rear_scan', description='Rear LaserScan input topic.'),
         DeclareLaunchArgument(
