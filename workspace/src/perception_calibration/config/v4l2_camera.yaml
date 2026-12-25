@@ -1,0 +1,9 @@
+# v4l2_camera driver settings for a USB webcam or a laptop camera on Linux.
+# camera_info_url comes from the launch files. The node logs the formats and sizes the camera supports.
+/**:
+  ros__parameters:
+    video_device: /dev/video0
+    image_size: [640, 480]
+    pixel_format: YUYV
+    output_encoding: rgb8
+    camera_frame_id: camera_optical_frame
