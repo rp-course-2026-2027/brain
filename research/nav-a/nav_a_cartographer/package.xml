@@ -1,0 +1,29 @@
+<?xml version="1.0"?>
+<package format="3">
+
+  <name>nav_a_cartographer</name>
+  <version>0.1.0</version>
+
+  <description>
+    Cartographer 2D SLAM for KUKA youBot with dual LiDAR.
+    Adapted from NAV-C implementation (issue #34).
+    Team NAV-A, issue #30.
+  </description>
+
+  <maintainer email="nav-a@rp-course-2026-2027.local">team-NAV-A</maintainer>
+  <license>Apache-2.0</license>
+
+  <buildtool_depend>ament_cmake</buildtool_depend>
+
+  <exec_depend>ament_index_python</exec_depend>
+  <exec_depend>cartographer_ros</exec_depend>
+  <exec_depend>laser_filters</exec_depend>
+  <exec_depend>launch</exec_depend>
+  <exec_depend>launch_ros</exec_depend>
+  <exec_depend>rviz2</exec_depend>
+
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+
+</package>

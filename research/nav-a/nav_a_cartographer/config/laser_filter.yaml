@@ -1,0 +1,8 @@
+/**:
+  ros__parameters:
+    filter1:
+      name: remove_robot_occlusions
+      type: laser_filters/LaserScanAngularBoundsFilter
+      params:
+        lower_angle: -1.692969374
+        upper_angle: 1.692969374

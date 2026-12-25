@@ -1,0 +1,6 @@
+image: nav_a_arena_full.pgm
+resolution: 0.050000
+origin: [-8.723801, -8.584544, 0.0]
+negate: 0
+occupied_thresh: 0.65
+free_thresh: 0.196
