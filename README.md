@@ -3,6 +3,6 @@
 - [Mapping and localization results](research/nav-a/docs/report.md)
 - [Run instructions](research/nav-a/docs/run.md)
 
-### Localization demo
+### Mapping demo
 
-![Cartographer localization demo](research/nav-a/docs/nav_a_localization_demo.gif)
+![Cartographer mapping demo](research/nav-a/docs/nav_a_mapping_demo.gif)

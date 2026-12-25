@@ -29,7 +29,7 @@
 
 ## Demo
 
-![Cartographer localization demo](nav_a_localization_demo.gif)
+![Cartographer mapping demo](nav_a_mapping_demo.gif)
 
 ## How to run
 
