@@ -35,3 +35,15 @@
 
 See [Run instructions](run.md).
 
+
+## Localization fixes
+
+- Fixed the wrong heading while turning (`use_pose_extrapolator = false`).
+- Fixed the wrong position by joining both LiDARs into one scan (`num_accumulated_range_data = 2`).
+
+| Worst error in Gazebo, once localized | Before (1 run) | After (5 runs) |
+|---|---|---|
+| Heading | 9.0° | 0.5° |
+| Position | 27 cm | 4 cm |
+
+Known issue: localization can still start in a wrong place.
