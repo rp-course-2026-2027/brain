@@ -1,0 +1,11 @@
+diff -ruN a/youbot_description/urdf/youbot_base.urdf b/youbot_description/urdf/youbot_base.urdf
+--- a/youbot_description/urdf/youbot_base.urdf	2026-12-01 16:09:13.084285655 +0300
++++ b/youbot_description/urdf/youbot_base.urdf	2026-12-02 21:54:15.480095613 +0300
+@@ -449,6 +449,7 @@
+             <remapping>~/out:=front_scan</remapping>
+           </ros>
+           <output_type>sensor_msgs/LaserScan</output_type>
++          <frame_name>base_laser_front_link</frame_name>
+         </plugin>
+       </sensor>
+     </gazebo>  
