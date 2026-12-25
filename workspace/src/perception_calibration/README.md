@@ -14,6 +14,8 @@ use:        camera -> ROS 2 driver (loads the YAML) -> image_raw + camera_info -
   [`camera_calibration`](https://github.com/ros-perception/image_pipeline/tree/lyrical/camera_calibration).
 - Result: a standard `camera_info` YAML file, loaded by the driver through `camera_info_url`.
 
+![The calibration window: collecting board views (left), calibrated (right)](doc/calibration_window.png)
+
 ## Interface
 
 Topics and services under `/<robot_id>/<camera>/` (defaults `robot1`, `camera1`):
