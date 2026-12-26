@@ -38,7 +38,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--start-only', action='store_true',
                         help='short test: did localization find the right place?')
-    phases = START_ONLY if parser.parse_args().start_only else FULL
+    parser.add_argument('--listen', type=float, metavar='SECONDS',
+                        help='only measure while something else drives the robot')
+    args = parser.parse_args()
+    phases = START_ONLY if args.start_only else FULL
+    if args.listen:
+        phases = [('listening', 0.0, 0.0, 0.0, args.listen)]
 
     rclpy.init()
     node = rclpy.create_node('measure_localization')
@@ -72,10 +77,12 @@ def main():
         cmd = Twist()
         cmd.linear.x, cmd.linear.y, cmd.angular.z = vx, vy, wz
         while odom[-1][0] - begin < seconds:
-            pub.publish(cmd)
+            if not args.listen:
+                pub.publish(cmd)
             rclpy.spin_once(node, timeout_sec=0.02)
         windows.append((name, begin, odom[-1][0]))
-    pub.publish(Twist())
+    if not args.listen:
+        pub.publish(Twist())
 
     def error(t):  # (heading error in deg, position error in cm) of one transform
         _, x, y = min(odom, key=lambda o: abs(o[0] - t[0]))

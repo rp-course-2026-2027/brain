@@ -16,7 +16,7 @@ options = {
   use_odometry = true,
   use_nav_sat = false,
   use_landmarks = false,
-  -- Switch to 2 and remap scan_1/scan_2 once NAV-A adds the rear Hokuyo URG-04LX.
+  -- scan_1 is the front Hokuyo URG-04LX, scan_2 the rear one.
   num_laser_scans = 2,
   num_multi_echo_laser_scans = 0,
   num_subdivisions_per_laser_scan = 1,
