@@ -1,0 +1,3 @@
+<library path="corridor_centering">
+<class name="mppi::critics::CorridorCenteringCritic" type="mppi::critics::CorridorCenteringCritic" base_class_type="mppi::critics::CriticFunction"/>
+</library>

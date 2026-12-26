@@ -1,0 +1,43 @@
+diff -ruN a/youbot_description/package.xml b/youbot_description/package.xml
+--- a/youbot_description/package.xml	2026-12-01 16:09:13.082853387 +0300
++++ b/youbot_description/package.xml	2026-12-02 21:54:15.801732594 +0300
+@@ -11,6 +11,8 @@
+ 
+   <depend>xacro</depend>
+   <depend>urdf</depend>
++  <exec_depend>robot_state_publisher</exec_depend>
++  <exec_depend>launch_ros</exec_depend>
+ 
+   <test_depend>ament_lint_auto</test_depend>
+   <test_depend>ament_lint_common</test_depend>
+diff -ruN a/youbot_gazebo/CMakeLists.txt b/youbot_gazebo/CMakeLists.txt
+--- a/youbot_gazebo/CMakeLists.txt	2026-12-01 16:09:13.084645576 +0300
++++ b/youbot_gazebo/CMakeLists.txt	2026-12-02 21:54:15.785075400 +0300
+@@ -7,10 +7,8 @@
+ 
+ # find dependencies
+ find_package(ament_cmake REQUIRED)
+-find_package(rclpy REQUIRED)
+ find_package(gazebo_ros REQUIRED)
+ find_package(youbot_description REQUIRED)
+-find_package(ros2_control REQUIRED)
+ 
+ if(BUILD_TESTING)
+   find_package(ament_lint_auto REQUIRED)
+diff -ruN a/youbot_gazebo/package.xml b/youbot_gazebo/package.xml
+--- a/youbot_gazebo/package.xml	2026-12-01 16:09:13.115854037 +0300
++++ b/youbot_gazebo/package.xml	2026-12-02 21:54:15.820707726 +0300
+@@ -9,10 +9,11 @@
+ 
+   <buildtool_depend>ament_cmake</buildtool_depend>
+ 
+-  <depend>rclpy</depend>
+   <depend>gazebo_ros</depend>
+   <depend>youbot_description</depend>
+-  <depend>ros2_control</depend>
++  <exec_depend>gazebo_plugins</exec_depend>
++  <exec_depend>launch_ros</exec_depend>
++  <exec_depend>rviz2</exec_depend>
+ 
+   <test_depend>ament_lint_auto</test_depend>
+   <test_depend>ament_lint_common</test_depend>

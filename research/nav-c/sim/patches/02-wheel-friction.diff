@@ -1,0 +1,39 @@
+diff -ruN a/youbot_description/urdf/youbot_base.urdf b/youbot_description/urdf/youbot_base.urdf
+--- a/youbot_description/urdf/youbot_base.urdf	2026-12-02 21:54:15.480095613 +0300
++++ b/youbot_description/urdf/youbot_base.urdf	2026-12-02 21:54:15.550553455 +0300
+@@ -256,6 +256,8 @@
+   <gazebo reference="wheel_link_fl">
+     <kp>1000000</kp>
+     <kd>100</kd>
++    <mu1>0.0</mu1>
++    <mu2>0.0</mu2>
+   </gazebo>
+   <gazebo reference="caster_link_fl">
+   </gazebo>
+@@ -264,6 +266,8 @@
+   <gazebo reference="wheel_link_fr">
+     <kp>1000000</kp>
+     <kd>100</kd>
++    <mu1>0.0</mu1>
++    <mu2>0.0</mu2>
+   </gazebo>
+   <gazebo reference="caster_link_fr">   
+   </gazebo>
+@@ -272,6 +276,8 @@
+   <gazebo reference="wheel_link_bl">
+     <kp>1000000</kp>
+     <kd>100</kd>
++    <mu1>0.0</mu1>
++    <mu2>0.0</mu2>
+   </gazebo>
+   <gazebo reference="caster_link_bl">
+     </gazebo>
+@@ -280,6 +286,8 @@
+   <gazebo reference="wheel_link_br">
+     <kp>1000000</kp>
+     <kd>100</kd>
++    <mu1>0.0</mu1>
++    <mu2>0.0</mu2>
+   </gazebo>
+   <gazebo reference="caster_link_br">
+     </gazebo>

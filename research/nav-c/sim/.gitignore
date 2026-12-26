@@ -1,0 +1,29 @@
+build/
+install/
+log/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.bak
+.DS_Store
+
+# Build artifacts
+/build/
+/install/
+/log/
+
+# Temporary files
+__pycache__/
+*.pyc
+*.bak
+*.bak.*
+.DS_Store
+.svn/
+*.zip
+
+# Credentials
+.env
+.env.*
+.vnc/
+*.pem
+*.key

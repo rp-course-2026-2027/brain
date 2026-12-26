@@ -1,0 +1,48 @@
+<root main_tree_to_execute="MainTree">
+  <BehaviorTree ID="MainTree">
+    <RecoveryNode number_of_retries="6" name="NavigateRecovery">
+      <PipelineSequence name="NavigateWithReplanning">
+        <RateController hz="0.5">
+          <RecoveryNode number_of_retries="1" name="ComputePathToPose">
+            <ComputePathToPose goal="{goal}" path="{path}" planner_id="GridBased" />
+            <ClearEntireCostmap service_name="global_costmap/clear_entirely_global_costmap" />
+          </RecoveryNode>
+        </RateController>
+        <FollowPath path="{path}" controller_id="FollowPath" />
+      </PipelineSequence>
+      <ReactiveFallback name="RecoveryFallback">
+        <GoalUpdated />
+        <RoundRobin name="RecoveryActions">
+          <Sequence name="AdaptiveStrafe">
+            <DriveOnHeading server_name="strafe_adaptive" dist_to_travel="0.25" speed="0.10" time_allowance="12.0" />
+            <Wait wait_duration="0.5" />
+          </Sequence>
+          <Sequence name="TurnLeftAndMove">
+            <Spin spin_dist="0.5236" time_allowance="10.0" />
+            <Fallback>
+              <DriveOnHeading dist_to_travel="0.25" speed="0.10" time_allowance="12.0" />
+              <BackUp backup_dist="0.25" backup_speed="0.10" time_allowance="12.0" />
+            </Fallback>
+            <Wait wait_duration="1" />
+          </Sequence>
+          <Sequence name="TurnRightAndMove">
+            <Spin spin_dist="-0.5236" time_allowance="10.0" />
+            <Fallback>
+              <DriveOnHeading dist_to_travel="0.25" speed="0.10" time_allowance="12.0" />
+              <BackUp backup_dist="0.25" backup_speed="0.10" time_allowance="12.0" />
+            </Fallback>
+            <Wait wait_duration="1" />
+          </Sequence>
+          <Sequence name="ShortMove">
+            <Fallback>
+              <DriveOnHeading dist_to_travel="0.15" speed="0.10" time_allowance="8.0" />
+              <BackUp backup_dist="0.15" backup_speed="0.10" time_allowance="8.0" />
+            </Fallback>
+            <Wait wait_duration="1" />
+          </Sequence>
+          <Wait wait_duration="2" />
+        </RoundRobin>
+      </ReactiveFallback>
+    </RecoveryNode>
+  </BehaviorTree>
+</root>
