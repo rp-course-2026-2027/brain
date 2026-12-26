@@ -50,6 +50,8 @@ ros2 launch youbot_gazebo spawn_youbot_ros2.launch.xml
 
 ## Terminal 3 — Localization
 
+The saved map `nav_a_arena_full` shows the default world, not our arena `nav_a_arena.world`.
+
 ```bash
 docker exec -it nav-a-sim-gui bash
 source /nav-a-sim/install/setup.bash
