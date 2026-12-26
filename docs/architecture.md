@@ -62,7 +62,7 @@ External services and a direct-VLA stack may live in sibling repos.
 ```mermaid
 flowchart TB
     subgraph L4["L4 · Edge"]
-        UI["User client"] -->|HTTP| API["Robot API"]
+        UI["User client / Operator"] -->|"HTTP: missions, debug/teleop TTL"| API["Robot API"]
         API --> QUEUE["Mission queue"]
     end
     subgraph L3["L3 · Orchestration"]
@@ -102,7 +102,9 @@ flowchart TB
     CTRL & ALG & SK & VIS -->|heartbeat| HEALTH
     HEALTH -->|faults| PM
     EXT["External static / streaming / GPU"] --> WORLD
-    EXT --> VIS
+    EXT <-->|"HTTP/gRPC (batch) · gRPC/WebRTC (stream)"| VIS
+    HEALTH & WORLD -.->|"Zenoh (ACL, rate-limited): telemetry + /debug/*"| FLEET["Operator PC / Fleet tools"]
+    FLEET -.->|"Zenoh (ACL, TTL-gated): /teleop/cmd_vel"| SAFE
 ```
 
 ## 6. Conventions for agents
@@ -110,6 +112,7 @@ flowchart TB
 - **Naming**: ROS node and package names use `snake_case`; BT classes end in `BT`; skills are named `<Domain><Verb>` (e.g. `PerceptionDetect`, `ArmSendGoal`). Use the same spelling in code, configs, and docs.
 - **Robot namespace**: each robot instance is launched with a unique `robot_id`; all its nodes, topics, services, and actions live under `/<robot_id>/`. Code uses relative names only, so the same code and configs run on every robot.
 - **TF**: every robot node remaps `/tf` and `/tf_static` into its namespace (`/<robot_id>/tf`, `/<robot_id>/tf_static`), including third-party nodes. Frame names carry no robot prefix (`map`, `odom`, `base_link`). Poses exchanged outside the robot are expressed in `map`.
+- **Middleware and network isolation**: nodes use `rmw_zenoh_cpp` connected to a robot-local `rmw_zenohd` router over loopback (UDP multicast disabled). Cross-host links to the operator PC or WAN hub router use Zenoh TCP on trusted LAN (with mTLS and peer authentication required over untrusted WAN/Internet) with directional `access_control` and egress rate limits: default telemetry (`diagnostics`, `tf`, `tf_static`, `heartbeat`, mission status) is read-only; compressed/throttled `/<robot_id>/debug/*` streams and `/<robot_id>/teleop/cmd_vel` (routed through L1B `Safety gate`) are enabled on demand via HTTP `Robot API` with a finite TTL; raw `camera*`/`lidar*` stay local. External GPU/perception services use dedicated channels keyed by `robot_id` (HTTP/gRPC for batch, gRPC/WebRTC for streaming); see `network-isolation.md`.
 - **Adding a skill**: define the action interface, implement the action server on top of the matching L1A component, add its skill client, then call it from the Mission executor.
 - **Adding a Behavior Tree**: register it with the Mission executor; read and write shared state only through the World Model.
 - **Adding a hardware device**: add it to `hardware-spec.md`, add a driver (L0), expose it via `ros2_control` or a ROS topic/service, and update the L0 table.
@@ -127,3 +130,5 @@ flowchart TB
 | Date       | Description |
 |------------|-------------|
 | 2026-11-30 | Initial architecture: layers L0–L4, dependency rules, data flows, diagram |
+| 2026-12-05 | Middleware isolation: `rmw_zenoh_cpp` + robot-local `rmw_zenohd` with ACL filtering (`network-isolation.md`) |
+| 2026-12-17 | Added operational network scenarios: rate-limited telemetry, TTL-gated debug/teleop, and external service channels |
