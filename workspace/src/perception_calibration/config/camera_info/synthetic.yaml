@@ -1,0 +1,56 @@
+# Result of calibrate.launch.py driver:=synthetic (COMMIT), 2026-12-24; true camera: ../synthetic_truth.yaml
+camera_matrix:
+  cols: 3
+  data:
+  - 615.0399078602027
+  - 0.0
+  - 319.794895019517
+  - 0.0
+  - 615.055479968449
+  - 239.64719817555718
+  - 0.0
+  - 0.0
+  - 1.0
+  rows: 3
+camera_name: synthetic
+distortion_coefficients:
+  cols: 5
+  data:
+  - -0.05295448836397134
+  - 0.027735397267744606
+  - -5.2997431836851936e-05
+  - -0.00016060147132830388
+  - 0.0
+  rows: 1
+distortion_model: plumb_bob
+image_height: 480
+image_width: 640
+projection_matrix:
+  cols: 4
+  data:
+  - 607.3331307230725
+  - 0.0
+  - 319.71746967324276
+  - 0.0
+  - 0.0
+  - 610.4463815962746
+  - 239.63399174848598
+  - 0.0
+  - 0.0
+  - 0.0
+  - 1.0
+  - 0.0
+  rows: 3
+rectification_matrix:
+  cols: 3
+  data:
+  - 1.0
+  - 0.0
+  - 0.0
+  - 0.0
+  - 1.0
+  - 0.0
+  - 0.0
+  - 0.0
+  - 1.0
+  rows: 3

@@ -1,0 +1,4 @@
+line-length = 110
+
+[lint.isort]
+known-third-party = ["launch", "launch_ros"]
