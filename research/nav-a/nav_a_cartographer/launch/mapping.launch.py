@@ -24,6 +24,7 @@ def generate_launch_description():
     start_trajectory = LaunchConfiguration('start_trajectory')
     scan_topic = LaunchConfiguration('scan_topic')
     rear_scan_topic = LaunchConfiguration('rear_scan_topic')
+    odom_topic = LaunchConfiguration('odom_topic')
     rviz_config = LaunchConfiguration('rviz_config')
 
     remappings = [
@@ -31,6 +32,7 @@ def generate_launch_description():
         ('/tf_static', 'tf_static'),
         ('scan_1', 'front_scan_filtered'),
         ('scan_2', 'rear_scan_filtered'),
+        ('odom', odom_topic),
     ]
 
     cartographer_group = GroupAction([
@@ -125,6 +127,7 @@ def generate_launch_description():
         DeclareLaunchArgument('start_trajectory', default_value='true', description='Start SLAM immediately.'),
         DeclareLaunchArgument('scan_topic', default_value='front_scan', description='2D LaserScan input topic.'),
         DeclareLaunchArgument('rear_scan_topic', default_value='rear_scan', description='Rear LaserScan input topic.'),
+        DeclareLaunchArgument('odom_topic', default_value='odom', description='Odometry input topic.'),
         DeclareLaunchArgument(
             'rviz_config',
             default_value=os.path.join(pkg_nav_a, 'config', 'nav2_view.rviz'),

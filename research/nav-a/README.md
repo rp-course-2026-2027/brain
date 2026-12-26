@@ -4,6 +4,7 @@ KUKA youBot base with two lidars in Gazebo, and 2D mapping and localization with
 
 * [Gazebo simulation](docs/gazebo-sim.md): how to run, topics, TF tree, lidars, arena
 * [Mapping and localization](docs/run.md): how to run Cartographer
+* [Integration guide](docs/integration.md): for the Nav2 and fleet-manager teams
 * [Report](docs/report.md): what we did and the results
 
 ## Folders

@@ -61,3 +61,30 @@ Limit: the start position must be roughly right. We tested errors up to 0.5 m an
 `maps/nav_a_arena` was built from the rosbag in the [README](../README.md). The distance from the occupied map cells to the real walls (`sim/scripts/compare_map.py`) is 2.4 cm (median) and 7.4 cm (worst).
 
 Known issue: the map does not show all sides of the pillar, boxes and bins, although the LiDARs saw them. The cause is not known yet.
+
+## Evaluation
+
+All tests were done in the Gazebo arena, one run each. The odometry in Gazebo is perfect, so `sim/scripts/noisy_odom.py` adds wheel slip: distances are 3 % too long (sideways 10 %), turns 3 % too large, plus random noise. **This slip is a guess, it was not measured on the real robot.**
+
+| Test | Odometry alone, worst | With Cartographer, mean | With Cartographer, worst |
+|---|---|---|---|
+| Mapping with slip, 43.5 m | 1.22 m, 29.7° | 3.6 cm | 5.5 cm, 0.3° |
+| Localization with slip, 24.5 m | 0.55 m, 20.3° | 3.4 cm | 5.2 cm, 0.4° |
+
+| Other results | |
+|---|---|
+| Wall error of the map, perfect odometry | median 2.4 cm, worst 7.4 cm |
+| Wall error of the map, with slip | median 2.3 cm, worst 7.3 cm |
+| Loop closure | on the second lap, 398 scan matches with submaps of the first lap |
+| CPU load while driving (Intel i5-10300H) | `cartographer_node` up to 26 % and `cartographer_occupancy_grid_node` about 1 % of one core |
+
+### Map check with AMCL
+
+The saved map also works with Nav2 `map_server` and AMCL (`sim/amcl_test/`). Both drove the same route with perfect odometry:
+
+| | Position error, mean | Position error, worst | Heading error, worst |
+|---|---|---|---|
+| Cartographer (both LiDARs) | 3.3 cm | 5.2 cm | 0.5° |
+| AMCL (front LiDAR) | 2.7 cm | 6.4 cm | 1.5° |
+
+We recommend Cartographer as the default, because it uses both LiDARs and its start was tested 20 times. AMCL is a good alternative. Never run both, because both publish `map -> odom`.
