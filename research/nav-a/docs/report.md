@@ -23,7 +23,7 @@
 
 ## Pure localization
 
-- Configured Cartographer to localize the robot on the saved map without manually specifying its initial position.
+- Configured Cartographer to localize the robot on the saved map from a given start position (default: the spawn point).
 - Tested localization from different initial positions and verified that the robot maintains its correct position on the map while moving using teleoperation.
 
 
@@ -46,4 +46,18 @@ See [Run instructions](run.md).
 | Heading | 9.0° | 0.5° |
 | Position | 27 cm | 4 cm |
 
-Known issue: localization can still start in a wrong place.
+- Fixed the wrong start place. Many places look almost the same, so the search in the whole map sometimes picked a wrong one. Now the launch file gives Cartographer the start position (`start_x`, `start_y`, `start_yaw`), and the whole-map search is off (`global_constraint_search_after_n_seconds = 1e6`).
+
+| Start test in Gazebo | Correct starts | Worst position error |
+|---|---|---|
+| Default world, spawn point, 8 headings | 8 of 8 | 5.5 cm |
+| Arena, 3 places with 3 headings each | 9 of 9 | 6.1 cm |
+| Arena, given position 0.5 m and 15° wrong | 3 of 3 | 3.8 cm |
+
+Limit: the start position must be roughly right. We tested errors up to 0.5 m and 15°.
+
+## Map of our arena
+
+`maps/nav_a_arena` was built from the rosbag in the [README](../README.md). The distance from the occupied map cells to the real walls (`sim/scripts/compare_map.py`) is 2.4 cm (median) and 7.4 cm (worst).
+
+Known issue: the map does not show all sides of the pillar, boxes and bins, although the LiDARs saw them. The cause is not known yet.

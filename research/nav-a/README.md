@@ -9,7 +9,7 @@ KUKA youBot base with two lidars in Gazebo, and 2D mapping and localization with
 ## Folders
 
 * `docs/`: documentation and pictures
-* `maps/`: saved map of the default world
+* `maps/`: saved maps, `nav_a_arena` of our arena and `nav_a_arena_full` of the default world
 * `nav_a_cartographer/`: ROS 2 package with the Cartographer config and launch files
 * `sim/`: Docker environment, robot patches, scripts and RViz config
 
