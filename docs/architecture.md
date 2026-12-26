@@ -109,7 +109,7 @@ flowchart TB
 
 - **Naming**: ROS node and package names use `snake_case`; BT classes end in `BT`; skills are named `<Domain><Verb>` (e.g. `PerceptionDetect`, `ArmSendGoal`). Use the same spelling in code, configs, and docs.
 - **Robot namespace**: each robot instance is launched with a unique `robot_id`; all its nodes, topics, services, and actions live under `/<robot_id>/`. Code uses relative names only, so the same code and configs run on every robot.
-- **TF**: every robot node remaps `/tf` and `/tf_static` into its namespace (`/<robot_id>/tf`, `/<robot_id>/tf_static`), including third-party nodes. Frame names carry no robot prefix (`map`, `odom`, `base_link`). Poses exchanged outside the robot are expressed in `map`.
+- **TF**: every robot node remaps `/tf` and `/tf_static` into its namespace (`/<robot_id>/tf`, `/<robot_id>/tf_static`), including third-party nodes. Frame names carry no robot prefix (`map`, `odom`, `base_link`). Poses exchanged outside the robot are expressed in `map`. See [multi-robot-tf.md](multi-robot-tf.md) for the reference launch pattern, third-party compatibility matrix, and operator-side fleet visualization relay.
 - **Adding a skill**: define the action interface, implement the action server on top of the matching L1A component, add its skill client, then call it from the Mission executor.
 - **Adding a Behavior Tree**: register it with the Mission executor; read and write shared state only through the World Model.
 - **Adding a hardware device**: add it to `hardware-spec.md`, add a driver (L0), expose it via `ros2_control` or a ROS topic/service, and update the L0 table.
@@ -127,3 +127,4 @@ flowchart TB
 | Date       | Description |
 |------------|-------------|
 | 2026-11-30 | Initial architecture: layers L0–L4, dependency rules, data flows, diagram |
+| 2026-12-17 | Added multi-robot `/tf` & `/tf_static` architecture reference (`docs/multi-robot-tf.md`, Issue #45) |
