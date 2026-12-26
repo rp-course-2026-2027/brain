@@ -2,11 +2,14 @@
 
 Docker environment for the youBot simulation: ROS 2 Humble + Gazebo Classic 11.
 The robot packages come from [`gokulkchenchani/youbot_nav2_ros2`](https://github.com/gokulkchenchani/youbot_nav2_ros2)
-@ `53d1ca9` with three fixes in `patches/`:
+@ `53d1ca9` with six patches in `patches/`:
 
 * `01-laser-frame.diff`: the front scan had `frame_id` `base_footprint`, so it was placed 0.30 m too far back
 * `02-wheel-friction.diff`: wheel friction made the robot move only ~25 % of the commanded distance
 * `03-package-deps.diff`: drop the unused `ros2_control` dependency so the packages build
+* `04-rear-lidar.diff`: add the rear lidar (`/rear_scan`)
+* `05-hokuyo-parameters.diff`: set both lidars to the Hokuyo URG-04LX-UG01 values (683 rays, ±119.9°)
+* `06-arena-world.diff`: add our test arena `nav_a_arena.world`, see [gazebo-sim.md](../docs/gazebo-sim.md)
 
 ## Quick start
 

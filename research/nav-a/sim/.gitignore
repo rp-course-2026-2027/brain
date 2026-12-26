@@ -8,3 +8,6 @@ install/
 log/
 # python
 __pycache__/
+# local maps and rosbags
+/maps/
+/bags/
