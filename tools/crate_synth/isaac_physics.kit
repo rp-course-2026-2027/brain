@@ -1,0 +1,25 @@
+[package]
+title = "Crate dataset physics"
+version = "1.0.0"
+
+[dependencies]
+"isaacsim.simulation_app" = {}
+"isaacsim.core.api" = {}
+"omni.physx" = {}
+"omni.physx.fabric" = {}
+"omni.kit.loop" = {}
+"omni.kit.usd.mdl" = {}
+
+[settings]
+app.content.emptyStageOnStart = false
+app.useFabricSceneDelegate = false
+app.audio.enabled = false
+
+[settings.app.exts]
+folders = [
+    "${exe-path}/exts",
+    "${exe-path}/extscore",
+    "${exe-path}/../exts",
+    "${exe-path}/../extsDeprecated",
+    "${exe-path}/../extscache",
+]

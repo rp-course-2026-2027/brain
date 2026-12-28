@@ -1,0 +1,6 @@
+renders/
+batch*/
+out*/
+__pycache__/
+*.blend1
+profiles/
