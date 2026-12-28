@@ -1,4 +1,4 @@
-"""Portable tomato textures and the RTX scene's visible crate and lighting."""
+"""Portable produce textures and the RTX scene's visible crate and lighting."""
 
 from dataclasses import dataclass
 from pathlib import Path
@@ -8,7 +8,7 @@ from pxr import Gf, Sdf, UsdGeom, UsdLux, UsdShade, Vt
 
 
 @dataclass
-class TomatoAsset:
+class ProduceAsset:
     path: Path
     points: np.ndarray
     normals: np.ndarray
@@ -23,15 +23,18 @@ class TomatoAsset:
 
 def load_assets(folder):
     assets = []
-    for path in sorted(folder.resolve().glob("tomato_*.npz")):
+    for path in sorted(folder.resolve().glob("*_*.npz")):
         for channel in ("albedo", "roughness"):
             texture = path.with_name(f"{path.stem}_{channel}.png")
             if not texture.is_file():
                 raise FileNotFoundError(texture)
         with np.load(path, allow_pickle=False) as data:
-            assets.append(TomatoAsset(path, **data))
+            assets.append(ProduceAsset(path, **data))
     if not assets:
-        raise ValueError(f"No baked tomato assets in {folder}")
+        raise ValueError(f"No baked produce assets in {folder}")
+    kinds = {asset.path.stem.rsplit("_", 1)[0] for asset in assets}
+    if len(kinds) != 1:
+        raise ValueError(f"Use one produce type per appearance folder: {folder}")
     return assets
 
 
@@ -72,10 +75,13 @@ def textured_material(stage, textures, *, produce=True):
     for channel, input_name, output_name, value_type, colour_space in (
         ("albedo", "diffuseColor", "rgb", Sdf.ValueTypeNames.Color3f, "sRGB"),
         ("roughness", "roughness", "r", Sdf.ValueTypeNames.Float, "raw"),
+        ("normal", "normal", "rgb", Sdf.ValueTypeNames.Normal3f, "raw"),
     ):
+        texture_path = textures.with_name(f"{textures.stem}_{channel}.png")
+        if channel == "normal" and not texture_path.is_file():
+            continue
         texture = UsdShade.Shader.Define(stage, f"{path}/{channel}")
         texture.CreateIdAttr("UsdUVTexture")
-        texture_path = textures.with_name(f"{textures.stem}_{channel}.png")
         texture.CreateInput("file", Sdf.ValueTypeNames.Asset).Set(
             Sdf.AssetPath(str(texture_path))
         )
@@ -84,20 +90,28 @@ def textured_material(stage, textures, *, produce=True):
         )
         texture.CreateInput("wrapS", Sdf.ValueTypeNames.Token).Set("repeat")
         texture.CreateInput("wrapT", Sdf.ValueTypeNames.Token).Set("clamp")
-        if channel == "roughness" and produce:
+        if channel == "normal":
+            # Tangent normals are stored as unsigned RGB values.
+            texture.CreateInput("scale", Sdf.ValueTypeNames.Float4).Set(
+                Gf.Vec4f(2, 2, 2, 1)
+            )
+            texture.CreateInput("bias", Sdf.ValueTypeNames.Float4).Set(
+                Gf.Vec4f(-1, -1, -1, 0)
+            )
+        elif channel == "roughness" and produce:
             texture.CreateInput("scale", Sdf.ValueTypeNames.Float4).Set(Gf.Vec4f(0.75))
             texture.CreateInput("bias", Sdf.ValueTypeNames.Float4).Set(Gf.Vec4f(0.14))
         texture.CreateInput("st", Sdf.ValueTypeNames.Float2).ConnectToSource(uv_output)
         surface.CreateInput(input_name, value_type).ConnectToSource(
             texture.CreateOutput(
                 output_name,
-                Sdf.ValueTypeNames.Float3 if channel == "albedo" else value_type,
+                Sdf.ValueTypeNames.Float3 if output_name == "rgb" else value_type,
             )
         )
     return material
 
 
-def build_set(stage, size, plastic, worktop):
+def build_set(stage, size, plastic, worktop, rng):
     def solid(path, centre, dimensions, material):
         mesh = UsdGeom.Mesh.Define(stage, path)
         x, y, z = (value / 2 for value in dimensions)
@@ -186,16 +200,19 @@ def build_set(stage, size, plastic, worktop):
             side_wall(axis, span, across, slats, side)
 
     dome = UsdLux.DomeLight.Define(stage, "/World/Dome")
-    dome.CreateIntensityAttr(430)
+    dome.CreateIntensityAttr(float(rng.uniform(240, 380)))
     for name, position, dimensions, intensity, colour in (
-        ("Key", (-0.55, -0.4, 1.17), (0.72, 0.48), 3200, (0.91, 0.96, 1.0)),
-        ("Fill", (0.70, -0.22, 0.96), (0.58, 0.34), 2450, (1.0, 0.89, 0.78)),
+        ("Key", (-0.58, 0.26, 1.07), (0.91, 0.55), 4300, (0.91, 0.96, 1.0)),
+        ("Fill", (0.52, -0.48, 0.81), (0.68, 0.24), 1750, (1.0, 0.89, 0.78)),
     ):
         light = UsdLux.RectLight.Define(stage, f"/World/{name}")
         light.CreateWidthAttr(dimensions[0])
         light.CreateHeightAttr(dimensions[1])
-        light.CreateIntensityAttr(intensity)
-        light.CreateColorAttr(Gf.Vec3f(*colour))
+        light.CreateIntensityAttr(float(intensity * rng.uniform(0.78, 1.24)))
+        light.CreateColorAttr(
+            Gf.Vec3f(*(np.asarray(colour) * rng.uniform(0.92, 1.0, 3)).tolist())
+        )
+        position = (np.asarray(position) + rng.uniform(-0.15, 0.15, 3)).tolist()
         view = Gf.Matrix4d().SetLookAt(
             Gf.Vec3d(*position), Gf.Vec3d(0, 0, 0.10), Gf.Vec3d(0, 0, 1)
         )

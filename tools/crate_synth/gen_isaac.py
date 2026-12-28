@@ -14,6 +14,11 @@ def parse_args():
     parser.add_argument("--count", type=int, default=1)
     parser.add_argument("--start-frame", type=int, default=0)
     parser.add_argument("--items", type=int, default=45)
+    parser.add_argument(
+        "--items-min",
+        type=int,
+        help="sample pile sizes from this value through --items",
+    )
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--width", type=int, default=640)
     parser.add_argument("--height", type=int, default=480)
@@ -37,6 +42,8 @@ def parse_args():
         < 1
     ):
         parser.error("count, items, dimensions, steps and subframes must be positive")
+    if args.items_min is not None and not 1 <= args.items_min <= args.items:
+        parser.error("--items-min must be between 1 and --items")
     if args.items >= 1000 or min(args.seed, args.start_frame) < 0:
         parser.error(
             "items must be below 1000 and seed and start frame must be non-negative"
@@ -49,7 +56,7 @@ def parse_args():
         args.renderer != "replicator" or args.produce_profile
     ):
         parser.error(
-            "baked tomato assets require Replicator and cannot be combined with a produce profile"
+            "baked produce assets require Replicator and cannot be combined with a produce profile"
         )
     return args
 
@@ -99,10 +106,14 @@ def run(args, app):
     profile = {"produce": "tomato", "aspect_ratio": 0.82, "colour_srgb": [184, 37, 28]}
     if args.produce_profile:
         profile = json.loads(args.produce_profile.read_text(encoding="utf-8"))
-    produce = profile["produce"]
+    produce = assets[0].path.stem.rsplit("_", 1)[0] if assets else profile["produce"]
     aspect = float(profile["aspect_ratio"])
     colour = np.asarray(profile["colour_srgb"], dtype=float) / 255
-    if produce not in {"tomato", "lemon", "cucumber"} or not 0.5 <= aspect <= 6:
+    if not assets and (
+        produce
+        not in {"tomato", "lemon", "cucumber", "pear", "eggplant", "apple", "pepper"}
+        or not 0.5 <= aspect <= 6
+    ):
         raise ValueError("Invalid produce profile")
     if colour.shape != (3,) or not np.all((0 <= colour) & (colour <= 1)):
         raise ValueError("Invalid produce colour")
@@ -189,7 +200,15 @@ def run(args, app):
         physics.set_physx_update_transformations_settings(update_to_usd=True)
         UsdGeom.Xform.Define(stage, "/World/Crate")
         UsdGeom.Xform.Define(stage, "/World/Produce")
-        matte = material(stage, "Crate", (0.11, 0.13, 0.16), 0.65)
+        seed = args.seed * 100000 + frame_index
+        rng = np.random.default_rng(seed)
+        set_rng = np.random.default_rng([seed, 1])
+        matte_colour = (0.11, 0.13, 0.16)
+        if assets:
+            matte_colour = [
+                (value * set_rng.uniform(0.85, 1.15)) for value in matte_colour
+            ]
+        matte = material(stage, "Crate", matte_colour, 0.65)
         fruit = material(stage, "Produce", linear.tolist(), 0.38)
         if assets:
             asset_materials = [textured_material(stage, asset.path) for asset in assets]
@@ -202,7 +221,7 @@ def run(args, app):
                 )
                 else material(stage, "Worktop", (0.65, 0.62, 0.57), 0.32)
             )
-            build_set(stage, size, matte, worktop)
+            build_set(stage, size, matte, worktop, set_rng)
         length, width, height = size
         boxes = [("Base", (0, 0, -0.01), (length, width, 0.02))]
         for side in (-1, 1):
@@ -223,10 +242,30 @@ def run(args, app):
         for box_name, centre, dimensions in boxes:
             box(stage, box_name, centre, dimensions, matte)
 
-        seed = args.seed * 100000 + frame_index
-        rng = np.random.default_rng(seed)
         rigid_items = []
-        for index in range(args.items):
+        tilt = 12 if produce in {"cucumber", "eggplant"} else 180
+        spacing = 0.103
+        if assets and produce != "tomato":
+            spacing = max(
+                spacing,
+                2.2
+                * max(
+                    float(max(asset.radii[:2]))
+                    + float(asset.radii[2]) * math.sin(math.radians(tilt))
+                    if tilt == 12
+                    else float(max(asset.radii))
+                    for asset in assets
+                ),
+            )
+        columns = max(1, int((length - 0.04) / spacing))
+        lanes = max(1, int((width - 0.04) / spacing))
+        item_count = (
+            args.items
+            if args.items_min is None
+            else int(rng.integers(args.items_min, args.items + 1))
+        )
+        slots = np.arange(columns * lanes)
+        for index in range(item_count):
             radius = (
                 rng.uniform(0.035, 0.044)
                 if produce == "tomato"
@@ -250,13 +289,16 @@ def run(args, app):
                     [Gf.Vec3f(*(-radii).tolist()), Gf.Vec3f(*radii.tolist())]
                 )
                 item_material = fruit
-            lane, slot = divmod(index % 15, 5)
-            layer = index // 15
-            x = (slot - 2) * 0.103 + rng.uniform(-0.012, 0.012)
-            y = (lane - 1) * 0.103 + rng.uniform(-0.012, 0.012)
-            spawn_z = 0.16 + layer * max(0.12, radius * aspect * 2.1)
+            layer, slot_in_layer = divmod(index, columns * lanes)
+            if assets and slot_in_layer == 0:
+                rng.shuffle(slots)
+            lane, slot = divmod(int(slots[slot_in_layer]), columns)
+            x = (slot - (columns - 1) / 2) * spacing + rng.uniform(-0.012, 0.012)
+            y = (lane - (lanes - 1) / 2) * spacing + rng.uniform(-0.012, 0.012)
+            spawn_z = max(0.16, float(max(radii)) + 0.06) + layer * max(
+                0.12, float(max(radii)) * 2.2
+            )
             mesh.AddTranslateOp().Set(Gf.Vec3d(x, y, spawn_z))
-            tilt = 12 if produce == "cucumber" else 180
             mesh.AddRotateXYZOp().Set(
                 Gf.Vec3f(*rng.uniform((-tilt, -tilt, -180), (tilt, tilt, 180)).tolist())
             )
@@ -277,11 +319,16 @@ def run(args, app):
         camera_position = (
             Gf.Vec3d(0, -0.73, 0.83) if args.view == "oblique" else Gf.Vec3d(0, 0, 1.05)
         )
+        target = Gf.Vec3d(0, 0, 0.10)
         if assets and args.view == "oblique":
             camera_position = Gf.Vec3d(
-                *rng.uniform((0.045, -0.65, 0.97), (0.115, -0.57, 1.07)).tolist()
+                *set_rng.uniform((-0.24, -0.74, 0.94), (0.24, -0.57, 1.08)).tolist()
             )
-        target = Gf.Vec3d(0, 0, 0.10)
+            target = Gf.Vec3d(
+                *set_rng.uniform(
+                    (-0.028, -0.025, 0.085), (0.028, 0.025, 0.115)
+                ).tolist()
+            )
         up = Gf.Vec3d(0, 0, 1) if args.view == "oblique" else Gf.Vec3d(0, 1, 0)
         view = Gf.Matrix4d().SetLookAt(camera_position, target, up)
         camera.AddTransformOp().Set(view.GetInverse())
@@ -405,6 +452,7 @@ def run(args, app):
                     "frame": name,
                     "backend": backend,
                     "produce": produce,
+                    "spawned_items": item_count,
                     "seed": seed,
                     "width": args.width,
                     "height": args.height,

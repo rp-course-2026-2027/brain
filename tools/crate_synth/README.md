@@ -30,7 +30,7 @@ with `--hidden-tol` (0.05 by default) and the minimum mask area with `--min-area
 Use `--view top` for overhead training images or `--start-frame` to resume
 a batch. This workflow needs no external simulation assets.
 
-### Textured tomatoes with RTX
+### Baked materials with RTX
 
 Baked tomato assets and RTX capture were verified with Isaac Sim 6.3.
 Bake a reusable asset pack once from the detailed Blender tomato meshes.
@@ -77,17 +77,36 @@ settings to resume a batch. For a small CPU run, add
 
 ## Optional produce profiles
 
-The default is tomatoes. To create a lemon or cucumber profile from a local
-Fruits-360 archive, run:
+The default is tomatoes. The local Fruits-360 archive also supports
+`lemon`, `cucumber`, `pear`, `eggplant`, `apple`, and `pepper`
+(red bell pepper). Each output directory contains one produce type.
 
 ```bash
 python measure_produce.py /path/to/fruits-360_100x100.zip lemon --out profiles/lemon.json
-"$ISAAC_SIM_DIR/python.sh" gen_isaac.py --out renders/lemon --renderer software --produce-profile profiles/lemon.json --items 25
+blender -b --factory-startup --python-exit-code 1 -P prepare_isaac_assets.py -- --produce-profile profiles/lemon.json --out profiles/lemon-appearance
+"$ISAAC_SIM_DIR/python.sh" gen_isaac.py --out renders/lemon --renderer replicator --appearance-assets profiles/lemon-appearance --items 25
 ```
 
-The generated models use colour and silhouette proportions measured from the
-photos. Replace `lemon` with `cucumber` for the other profile. Tomato skins
-from existing labelled photos can be prepared with `make_skins.py`.
+The profiles use colour and silhouette proportions measured from the photos.
+Run `measure_produce.py` again to record median relative widths at nine
+heights from upright silhouettes. Rebuild the asset pack to use the fitted
+shape. Older profiles use a default outline for each crop. The asset
+seed controls shape, pigmentation, bruises and abrasions. Dents and cucumber
+bumps are part of the render mesh. Each specimen has a 21% chance of one
+light scuff and a 7% chance of one shallow bruise. The remaining specimens
+have only natural skin variation. Colour and roughness follow the damage.
+RTX uses tangent-space normal maps for pores when available. Older packs
+without normal maps still work. For more distinct specimens per crate, increase
+`--count` when baking the pack. For a software-camera run, pass
+`--renderer software --produce-profile profiles/lemon.json` in place of
+the Replicator and appearance arguments. Tomato skins from existing
+labelled photos can be prepared with `make_skins.py`.
+
+Add `--items-min 29 --items 44` to sample a different pile size per frame.
+The RTX scene also varies the camera, light, crate tint, mesh choice, and
+positions at release. Use the same seed and frame index to repeat the
+scene settings. The baked variants include crop-specific shapes and
+stem colours for apples, pears, peppers, and eggplants.
 
 Fruits-360 photos are by [Mihai Oltean](https://github.com/fruits-360/fruits-360-100x100)
 under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).

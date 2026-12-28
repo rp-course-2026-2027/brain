@@ -1,4 +1,4 @@
-"""Bake the Blender tomato meshes and portable material maps once for Isaac Sim."""
+"""Bake the Blender produce meshes and portable material maps once for Isaac Sim."""
 
 import argparse
 import json
@@ -13,7 +13,7 @@ import numpy as np
 def bake(obj, material, kind, path, resolution):
     nodes = material.node_tree.nodes
     image = bpy.data.images.new(path.stem, resolution, resolution, alpha=False)
-    if kind == "ROUGHNESS":
+    if kind != "DIFFUSE":
         image.colorspace_settings.name = "Non-Color"
     target = nodes.new("ShaderNodeTexImage")
     target.image = image
@@ -31,11 +31,18 @@ def bake(obj, material, kind, path, resolution):
 
 def main():
     sys.path.insert(0, str(Path(__file__).resolve().parent))
-    from gen_scene import skin_material, table_material, tomato_material, tomato_mesh
+    from gen_scene import (
+        produce_material,
+        produce_mesh,
+        skin_material,
+        table_material,
+        tomato_material,
+    )
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--skins", type=Path)
+    parser.add_argument("--produce-profile", type=Path)
     parser.add_argument("--count", type=int, default=8)
     parser.add_argument("--resolution", type=int, default=512)
     parser.add_argument("--seed", type=int, default=0)
@@ -44,6 +51,22 @@ def main():
     )
     if args.count < 1 or args.resolution < 64:
         parser.error("count must be positive and resolution must be at least 64")
+    if args.skins and args.produce_profile:
+        parser.error("photo skins apply to tomatoes only")
+    profile = (
+        json.loads(args.produce_profile.read_text()) if args.produce_profile else None
+    )
+    produce = profile["produce"] if profile else "tomato"
+    if produce not in {
+        "tomato",
+        "lemon",
+        "cucumber",
+        "pear",
+        "eggplant",
+        "apple",
+        "pepper",
+    }:
+        parser.error(f"unsupported produce: {produce}")
     skins = None
     if args.skins:
         skins = json.loads((args.skins / "skins.json").read_text())["skins"]
@@ -60,20 +83,24 @@ def main():
     rng = random.Random(args.seed)
     for index in range(args.count):
         skin = skins[index % len(skins)] if skins else None
-        low, mesh, _, _ = tomato_mesh(
-            rng, index, profile=skin["profile"] if skin else None
+        low, mesh, _, _ = produce_mesh(
+            rng, index, profile=skin["profile"] if skin else None, produce=profile
         )
         material = (
             skin_material(rng, (args.skins / skin["file"]).resolve(), index)
             if skin
+            else produce_material(profile)
+            if profile
             else tomato_material(rng)
         )
         mesh.materials.append(material)
-        obj = bpy.data.objects.new(f"Tomato_{index:03d}", mesh)
+        obj = bpy.data.objects.new(f"{produce}_{index:03d}", mesh)
         scene.collection.objects.link(obj)
-        stem = f"tomato_{index:03d}"
+        stem = f"{produce}_{index:03d}"
         bake(obj, material, "DIFFUSE", out / f"{stem}_albedo.png", args.resolution)
         bake(obj, material, "ROUGHNESS", out / f"{stem}_roughness.png", args.resolution)
+        if profile:
+            bake(obj, material, "NORMAL", out / f"{stem}_normal.png", args.resolution)
         np.savez_compressed(
             out / f"{stem}.npz",
             points=np.asarray([tuple(v.co) for v in mesh.vertices], dtype=np.float32),

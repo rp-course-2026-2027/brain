@@ -10,7 +10,14 @@ import cv2
 import numpy as np
 from PIL import Image
 
-CLASSES = {"lemon": "Lemon 1", "cucumber": "Cucumber 1"}
+CLASSES = {
+    "lemon": "Lemon 1",
+    "cucumber": "Cucumber 1",
+    "pear": "Pear 1",
+    "eggplant": "Eggplant 1",
+    "apple": "Apple Red 1",
+    "pepper": "Pepper Red 1",
+}
 
 
 def measure(data):
@@ -29,7 +36,14 @@ def measure(data):
     interior = cv2.erode(mask.astype(np.uint8), np.ones((5, 5), np.uint8)).astype(bool)
     if not interior.any():
         return None
-    return np.sqrt(axes[1] / axes[0]), np.median(rgb[interior], axis=0)
+    widths = mask.sum(axis=1)
+    rows = np.flatnonzero(widths > widths.max() * 0.21)
+    height = rows[-1] - rows[0] + 1
+    outline = None
+    if height >= 0.9 * widths.max():
+        sample = np.linspace(rows[0], rows[-1], 11)[1:-1]
+        outline = np.interp(sample, np.arange(len(widths)), widths) / widths.max()
+    return np.sqrt(axes[1] / axes[0]), np.median(rgb[interior], axis=0), outline
 
 
 def main():
@@ -50,7 +64,7 @@ def main():
         ]
     if not results:
         parser.error(f"no usable photos in {prefix}")
-    ratios, colours = zip(*results)
+    ratios, colours, outlines = zip(*results)
     profile = {
         "produce": args.produce,
         "aspect_ratio": round(float(np.median(ratios)), 3),
@@ -58,6 +72,9 @@ def main():
         "photo_count": len(results),
         "source": prefix.rstrip("/"),
     }
+    upright = [o for o in outlines if o is not None]
+    if upright:
+        profile["width_profile"] = np.median(upright, axis=0).round(4).tolist()
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(profile, indent=2) + "\n", encoding="utf-8")
 

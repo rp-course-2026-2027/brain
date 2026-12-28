@@ -1,16 +1,4 @@
-"""Synthetic crate-of-tomatoes generator (Blender 4.2+ / 5.x, Cycles).
-
-Run:
-    blender -b --factory-startup -P gen_scene.py -- --out renders --count 20 --seed 1
-
-For every frame it writes   <out>/<frame_name>/
-    render.png   photorealistic render (before camera simulation)
-    ids.npy      uint16 per-pixel object id (0 = background, 1..N tomatoes, 1000 crate)
-    meta.json    per-tomato visibility / occlusion / pose, camera, scene parameters
-
-`export_labels.py` (plain Python) then turns this into image.png, instances.png,
-bboxes.txt, yolo_seg.txt, annotations.json and a preview.
-"""
+"""Render annotated produce crates with Blender Cycles."""
 
 import argparse
 import json
@@ -19,6 +7,7 @@ import random
 import sys
 import time
 from pathlib import Path
+from typing import NamedTuple
 
 import bmesh
 import bpy
@@ -26,8 +15,6 @@ import numpy as np
 from mathutils import Euler, Matrix, Vector, noise
 
 CRATE_ID = 1000
-
-# ---------------------------------------------------------------- arguments
 
 
 def parse_args():
@@ -71,7 +58,7 @@ def parse_args():
     p.add_argument(
         "--produce-profile",
         type=Path,
-        help="lemon or cucumber profile from measure_produce.py",
+        help="produce profile from measure_produce.py",
     )
     args = p.parse_args(argv)
     if args.start_frame < 0:
@@ -79,9 +66,6 @@ def parse_args():
     if args.produce_profile and args.skins:
         p.error("--produce-profile cannot be combined with tomato skins")
     return args
-
-
-# ---------------------------------------------------------------- helpers
 
 
 def clear_scene():
@@ -125,9 +109,6 @@ def box_mesh(name, size, center=(0, 0, 0)):
 def link(obj):
     bpy.context.scene.collection.objects.link(obj)
     return obj
-
-
-# ---------------------------------------------------------------- materials
 
 
 def crate_material(rng):
@@ -506,9 +487,6 @@ def cloth_material(rng, color):
     return m
 
 
-# ---------------------------------------------------------------- geometry
-
-
 def build_crate(rng):
     """Open plastic crate, long side along +Y (away from the camera). Returns (objects, inner half-size, rim height)."""
     L = rng.uniform(0.58, 0.62)  # outer length
@@ -674,17 +652,19 @@ def tomato_shape(rng, profile=None):
     return shape, r, r * squash
 
 
-def tomato_mesh(rng, idx, profile=None, produce=None):
-    """(physics mesh, render mesh, radius, height). Both from the same random shape: the light one is used for
-    falling and collisions, the detailed one (stem cavity, creases) replaces it once the tomatoes have settled.
-    UVs map an equirect skin (u = longitude, v = latitude, top pole = stem end)."""
+def produce_mesh(rng, idx, profile=None, produce=None):
+    """Build matching collision and render meshes from one sampled shape."""
+    kind = produce["produce"] if produce else "tomato"
     if produce is None:
         shape, r, rz = tomato_shape(rng, profile)
     else:
         shape, r, rz = produce_shape(rng, produce)
     meshes = []
-    for name, (us, vs) in (("lo", (20, 12)), ("hi", (72, 44))):
-        me = bpy.data.meshes.new(f"tomato_{name}_{idx}")
+    for name, (us, vs) in (
+        ("lo", (20, 12)),
+        ("hi", (144, 128) if produce else (72, 44)),
+    ):
+        me = bpy.data.meshes.new(f"{kind}_{name}_{idx}")
         bm = bmesh.new()
         bmesh.ops.create_uvsphere(bm, u_segments=us, v_segments=vs, radius=1.0)
         bm.verts.index_update()
@@ -716,14 +696,13 @@ def tomato_mesh(rng, idx, profile=None, produce=None):
         bm.to_mesh(me)
         bm.free()
         if name == "hi":
-            attr = me.attributes.new(
-                "scar", "FLOAT", "POINT"
-            )  # used by the procedural (no-skins) material
-            for i, d in dirs.items():
-                theta = math.acos(max(-1.0, min(1.0, d.z)))
-                attr.data[i].value = (
-                    1.0 if theta < 0.12 else max(0.0, 1 - (theta - 0.12) / 0.05)
-                )
+            if produce:
+                weather_skin(me, dirs, produce, r, rng)
+            elif not profile:
+                scar = me.attributes.new("scar", "FLOAT", "POINT")
+                for i, d in dirs.items():
+                    theta = math.acos(max(-1.0, min(1.0, d.z)))
+                    scar.data[i].value = min(1.0, max(0.0, (0.17 - theta) / 0.05))
             for poly in me.polygons:
                 poly.use_smooth = True
         meshes.append(me)
@@ -731,45 +710,252 @@ def tomato_mesh(rng, idx, profile=None, produce=None):
 
 
 def produce_shape(rng, profile):
-    cucumber = profile["produce"] == "cucumber"
-    r = rng.uniform(0.019, 0.024) if cucumber else rng.uniform(0.026, 0.032)
-    rz = r * profile["aspect_ratio"] * rng.uniform(0.92, 1.08)
-    if cucumber:
-        rz = min(rz, 0.105)
+    produce = profile["produce"]
+    sizes = {
+        "cucumber": (0.019, 0.024),
+        "lemon": (0.026, 0.032),
+        "pear": (0.029, 0.038),
+        "eggplant": (0.031, 0.042),
+        "apple": (0.034, 0.042),
+        "pepper": (0.032, 0.039),
+    }
+    r = rng.uniform(*sizes[produce])
+    ratios = {"apple": (1.01, 1.13), "pepper": (1.03, 1.19)}
+    ratio = (
+        rng.uniform(*ratios[produce]) if produce in ratios else profile["aspect_ratio"]
+    )
+    rz = min(r * ratio * rng.uniform(0.96, 1.04), 0.105)
+    phase = rng.uniform(0, math.tau)
+    asymmetry = rng.uniform(0.008, 0.033)
+    bend = rng.uniform(0.055, 0.24)
+    lobes = rng.choice((3, 4))
+    # Fit a smooth radius curve to the nine horizontal sections, excluding the poles.
+    defaults = {
+        "apple": (0.37, 0.085),
+        "pepper": (0.31, 0.05),
+        "pear": (0.44, -0.16),
+        "eggplant": (0.37, -0.12),
+        "lemon": (0.46, 0),
+        "cucumber": (0.21, 0.10),
+    }
+    exponent, taper = defaults[produce]
+    if "width_profile" in profile:
+        widths = np.asarray(profile["width_profile"], dtype=float)
+        if widths.shape != (9,) or not np.all((widths > 0) & (widths <= 1)):
+            raise ValueError(
+                "width_profile must contain nine relative widths in (0, 1]"
+            )
+        heights = np.linspace(0.8, -0.8, 9)
+        basis = np.column_stack((np.log1p(-(heights**2)), heights))
+        exponent, taper = np.linalg.lstsq(basis, np.log(widths), rcond=None)[0]
+        exponent = min(0.58, max(0.17, exponent))
+    taper += rng.uniform(-0.027, 0.027)
+    stalks = {
+        "apple": (0.035, 0.275, 0),
+        "pear": (0.042, 0.15, 0.06),
+        "pepper": (0.135, 0.31, 0),
+        "eggplant": (0.102, 0.09, bend),
+    }
+    lean = rng.uniform(-0.11, 0.11)
+    length_scale = rng.uniform(0.74, 1.12)
 
     def shape(d):
-        if cucumber:
-            # Broaden the middle section and curve the long axis.
-            z = math.copysign(abs(d.z) ** 0.65, d.z)
-            scale = (1 - d.z * d.z) ** -0.15 if abs(d.z) < 1 else 1
-            return Vector((r * (d.x * scale + 0.28 * z * z), r * d.y * scale, rz * z))
-        taper = 1 - 0.22 * abs(d.z)
-        return Vector((r * taper * d.x, r * taper * d.y, rz * d.z))
+        z = max(-1, min(1, d.z))
+        angle = math.atan2(d.y, d.x)
+        radius = (1 - z * z) ** exponent * math.exp(taper * z)
+        radius *= 1 + asymmetry * math.cos(2 * angle + phase)
+        height = z
+        offset = 0
+        if produce == "pepper":
+            groove = (0.5 + 0.5 * math.cos(lobes * angle + phase + 0.22 * z)) ** 3
+            radius *= 1 - (0.145 + 0.10 * z * z) * groove
+            radius *= 1 - 0.14 * z * z
+            height -= (0.18 + 0.09 * groove) * z**17
+        elif produce == "apple":
+            radius *= 1 + 0.013 * math.cos(5 * angle + phase) * z * z
+            height -= (0.12 + 0.05 * z) * z**25
+        elif produce == "lemon":
+            height += (0.082 - 0.025 * z) * z**29
+        elif produce == "pear":
+            offset = 0.06 * z
+        else:
+            offset = bend * z * z
+        dx = radius * math.cos(angle) + offset
+        dy = radius * math.sin(angle)
+        if produce in stalks and z > 0.995:
+            stem = min(1, (z - 0.995) / 0.00468)
+            width, length, base = stalks[produce]
+            width *= 1 - 0.18 * stem + 0.06 * math.cos(7 * angle)
+            if z > 0.99995:
+                width = 0
+            dx = base + width * math.cos(angle) + lean * stem**1.5
+            dy = width * math.sin(angle)
+            height += length * length_scale * stem
+        return Vector((r * dx, r * dy, rz * height))
 
     return shape, r, rz
+
+
+class SkinMark(NamedTuple):
+    center: Vector
+    tangent: Vector
+    width: float
+    depth: float
+    bruise: bool
+
+    def strength(self, direction, grain, fleck):
+        delta = direction - self.center
+        along = delta.dot(self.tangent)
+        distance = delta.length_squared + (-0.25 if self.bruise else 17) * along**2
+        return math.exp(-distance / self.width**2) * max(
+            0, 1 + 0.55 * grain + 0.24 * fleck
+        )
+
+
+def sample_damage(rng):
+    roll = rng.random()
+    if roll >= 0.28:
+        return None
+    a, z = rng.uniform(-math.pi, math.pi), rng.uniform(-0.88, 0.88)
+    w = math.sqrt(1 - z * z)
+    center = Vector((w * math.cos(a), w * math.sin(a), z))
+    tangent = Vector((-math.sin(a), math.cos(a), 0))
+    tangent = (tangent + center.cross(tangent) * rng.uniform(-2, 2)).normalized()
+    return SkinMark(
+        center,
+        tangent,
+        rng.uniform(0.065, 0.125),
+        rng.uniform(0.012, 0.034),
+        roll < 0.07,
+    )
+
+
+def weather_skin(mesh, dirs, profile, radius, rng):
+    """Keep dents, discolouration and loss of gloss aligned in object space."""
+    kind = profile["produce"]
+    rng = random.Random(f"{kind}-{rng.getrandbits(64)}")
+    offset = Vector([rng.uniform(-20, 20) for _ in range(3)])
+    mark = sample_damage(rng)
+    palettes = {
+        "apple": ((199, 125, 61), (152, 20, 21), 0.29),
+        "pear": ((151, 150, 68), (216, 193, 91), 0.47),
+        "cucumber": ((29, 54, 29), (83, 106, 62), 0.39),
+        "pepper": ((132, 4, 9), (186, 12, 19), 0.23),
+        "eggplant": ((20, 12, 18), (55, 33, 48), 0.22),
+        "lemon": ((211, 156, 15), (255, 224, 64), 0.46),
+    }
+    base, blush, roughness = palettes[kind]
+    base, blush = Vector(base), Vector(blush)
+    shade = rng.uniform(-0.23, 0.23)
+    photo = Vector(profile["colour_srgb"])
+    mesh.color_attributes.new(name="skin", type="FLOAT_COLOR", domain="POINT")
+    rough = mesh.attributes.new("matte", "FLOAT", "POINT")
+    color = mesh.color_attributes["skin"]
+    for index, d in dirs.items():
+        z = d.z
+        a = math.atan2(d.y, d.x)
+        p = d + offset
+        cloud = noise.noise(p * 2.7)
+        grain = noise.noise(p * 24)
+        fleck = noise.noise(p * 61)
+        tone = 0.52 + shade + cloud * 0.52 + grain * 0.16
+        relief = 0.005 * cloud + 0.0007 * grain
+        spot = 0
+        if kind == "cucumber":
+            # Jittered rows of bumps with pale tips.
+            row = (z + 1) * 16 + 0.55 * cloud
+            col = a * 15 / math.tau + 0.48 * round(row)
+            cell = round(col) % 15 + 15 * round(row)
+            jitter = noise.noise(Vector((cell, offset.x, offset.y)))
+            u = col - round(col) + 0.4 * jitter
+            v = row - round(row) + 0.34 * math.sin(cell * 13)
+            bump = math.exp(-30 * u * u - 14 * v * v) * max(0, 1 + jitter)
+            relief += (0.043 * bump + 0.019 * math.cos(10 * a + cloud)) * (1 - z * z)
+            tone += 0.19 * math.cos(10 * a + cloud) - 0.25 * z - 0.18
+            spot = min(0.7, bump**3 * 0.18) * (1 - z * z)
+        elif kind == "apple":
+            stripe = noise.noise(Vector((d.x * 13, d.y * 13, z * 1.7)) + offset)
+            tone += 0.24 + stripe * 0.42 + d.x * 0.29 - 0.28 * z * z - 0.24 * cloud
+            spot = max(0, fleck - 0.46) * 1.6
+        elif kind == "lemon":
+            relief += fleck * 0.006
+            tone += fleck * 0.23
+        elif kind == "pear":
+            tone += d.x * 0.35
+            relief += grain * 0.006
+        rgb = base.lerp(blush, min(1, max(0, tone))).lerp(photo, 0.15)
+        rgb = rgb.lerp(Vector((246, 223, 150)), min(1, spot))
+        wear = 0
+        if kind == "pear":
+            wear = min(1, max(0, grain + fleck * 0.6 - 0.35) * 1.7)
+        if mark:
+            mask = mark.strength(d, grain, fleck)
+            if mark.bruise:
+                relief -= mark.depth * mask
+                rgb *= 1 - min(0.49, mask * 0.20)
+            else:
+                relief -= 0.005 * mask
+            wear = max(wear, min(1, mask * (0.24 if mark.bruise else 0.40)))
+        rgb = rgb.lerp(Vector((145 + grain * 48, 91 + grain * 40, 44)), wear)
+        matte = roughness + 0.035 * grain + 0.035 * cloud + 0.21 * wear
+        cap = kind in {"eggplant", "pepper"}
+        edge = (0.89 if kind == "eggplant" else 0.977) - (
+            0.055 if kind == "eggplant" else 0.012
+        ) * math.cos(6 * a + cloud)
+        if (cap and z > edge) or (kind in {"apple", "pear"} and z > 0.995):
+            rgb = Vector((83, 107, 39) if cap else (103, 69, 34)) * (
+                1 + 0.48 * grain + 0.25 * cloud
+            )
+            matte = 0.63
+            relief = 0.009 * grain
+        mesh.vertices[index].co += d * (radius * relief)
+        color.data[index].color = (*(max(0, min(1, c / 255)) ** 2.2 for c in rgb), 1)
+        rough.data[index].value = min(1, max(0.14, matte))
+    mesh.update()
 
 
 def produce_material(profile):
     material, nodes, links = new_material(profile["produce"])
     shader = principled(nodes)
-    srgb = [c / 255 for c in profile["colour_srgb"]]
-    linear = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in srgb]
-    shader.inputs["Base Color"].default_value = (*linear, 1)
-    shader.inputs["Roughness"].default_value = 0.4
-    texture = nodes.new("ShaderNodeTexNoise")
-    texture.inputs["Scale"].default_value = 65
+    skin = nodes.new("ShaderNodeAttribute")
+    skin.attribute_name = "skin"
+    matte = nodes.new("ShaderNodeAttribute")
+    matte.attribute_name = "matte"
+    links.new(matte.outputs["Fac"], shader.inputs["Roughness"])
+    kind = profile["produce"]
+    pores = nodes.new("ShaderNodeTexVoronoi")
+    pores.inputs["Scale"].default_value = 48 if kind == "lemon" else 32
+    ramp = nodes.new("ShaderNodeValToRGB")
+    inner, outer = ramp.color_ramp.elements
+    inner.position = 0.044
+    outer.position = 0.16 if kind == "lemon" else 0.11
+    links.new(pores.outputs["Distance"], ramp.inputs["Fac"])
+    pore_colors = {
+        "apple": (0.68, 0.45, 0.19, 1),
+        "pear": (0.12, 0.061, 0.018, 1),
+        "lemon": (0.68, 0.32, 0.016, 1),
+    }
+    color = skin.outputs["Color"]
+    if kind in pore_colors:
+        mix = nodes.new("ShaderNodeMixRGB")
+        mix.inputs[1].default_value = pore_colors[kind]
+        links.new(ramp.outputs["Color"], mix.inputs[0])
+        links.new(color, mix.inputs[2])
+        color = mix.outputs[0]
+    links.new(color, shader.inputs["Base Color"])
     bump = nodes.new("ShaderNodeBump")
-    bump.inputs["Strength"].default_value = 0.18
-    bump.inputs["Distance"].default_value = 0.001
-    links.new(texture.outputs["Fac"], bump.inputs["Height"])
+    bump.inputs["Strength"].default_value = 0.38
+    bump.inputs["Distance"].default_value = {
+        "lemon": 0.00018,
+        "pear": 0.00008,
+        "cucumber": 0.00009,
+    }.get(kind, 0.000045)
+    links.new(ramp.outputs["Color"], bump.inputs["Height"])
     links.new(bump.outputs["Normal"], shader.inputs["Normal"])
     return material
 
 
-# ---------------------------------------------------------------- physics
-
-
-def drop_tomatoes(rng, inner, crate_h, n, meshes, mat, produce_name="tomato"):
+def drop_produce(rng, inner, crate_h, n, meshes, mat, produce_name="tomato"):
     scene = bpy.context.scene
     if scene.rigidbody_world is None:
         bpy.ops.rigidbody.world_add()
@@ -842,9 +1028,7 @@ def drop_tomatoes(rng, inner, crate_h, n, meshes, mat, produce_name="tomato"):
         ob.data = bpy.data.meshes[
             ob["render_mesh"]
         ]  # settled: swap in the detailed mesh (cavity, creases)
-        # (the detailed mesh is smooth enough without subdivision: 4x fewer faces to render)
         c = ob.matrix_world.translation
-        # drop anything that bounced out of the crate
         if abs(c.x) > hx or abs(c.y) > hy or c.z > crate_h + 0.06 or c.z < 0:
             why = (
                 "x"
@@ -863,9 +1047,6 @@ def drop_tomatoes(rng, inner, crate_h, n, meshes, mat, produce_name="tomato"):
     if dropped:
         print(f"[gen] removed outside the crate: {dropped}", flush=True)
     return kept
-
-
-# ---------------------------------------------------------------- scene
 
 
 def folded_cloth(name, width, height, rng):
@@ -1088,9 +1269,6 @@ def enable_gpu(force_cpu):
     return False
 
 
-# ---------------------------------------------------------------- id pass + visibility
-
-
 def render_ids(path_exr, args):
     s = bpy.context.scene
     keep = (
@@ -1266,9 +1444,6 @@ def physical_contacts(toms, gap=0.004):
     return on_top
 
 
-# ---------------------------------------------------------------- main
-
-
 def main():
     args = parse_args()
     produce = None
@@ -1292,7 +1467,7 @@ def main():
             sk = json.loads((Path(args.skins) / "skins.json").read_text())["skins"]
             meshes = []
             for i, entry in enumerate(sk):
-                lo, hi, r, rz = tomato_mesh(rng, i, entry["profile"])
+                lo, hi, r, rz = produce_mesh(rng, i, entry["profile"])
                 hi.materials.append(
                     skin_material(rng, (Path(args.skins) / entry["file"]).resolve(), i)
                 )
@@ -1300,13 +1475,12 @@ def main():
         else:
             meshes = []
             for i in range(14):
-                lo, hi, r, rz = tomato_mesh(rng, i, produce=produce)
+                lo, hi, r, rz = produce_mesh(rng, i, produce=produce)
                 hi.materials.append(tmat)
                 meshes.append((lo, hi, r, rz))
-        toms = drop_tomatoes(
+        toms = drop_produce(
             rng, inner, crate_h, rng.randint(nmin, nmax), meshes, tmat, produce_name
         )
-        # rotate crate + contents together
         rot = Matrix.Rotation(crate_yaw, 4, "Z")
         for ob in crate + [t[0] for t in toms]:
             ob.matrix_world = rot @ ob.matrix_world
